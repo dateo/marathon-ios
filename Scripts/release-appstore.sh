@@ -88,6 +88,19 @@ unzip -q "$ipa" -d "$work/ipa"
 app="$work/ipa/Payload/Marathon.app"
 cp "$PROFILE" "$app/embedded.mobileprovision"
 
+# The store build is com.dateo.marathon. xtool's development installs use a
+# prefixed ID of their own (XTL-….com.dateo.marathon); make sure that never
+# reaches the App Store.
+python3 -I - "$app/Info.plist" <<'PY'
+import plistlib, sys
+path = sys.argv[1]
+info = plistlib.load(open(path, "rb"))
+if info.get("CFBundleIdentifier") != "com.dateo.marathon":
+    print(f"release: bundle ID {info.get('CFBundleIdentifier')} set to com.dateo.marathon")
+    info["CFBundleIdentifier"] = "com.dateo.marathon"
+    plistlib.dump(info, open(path, "wb"))
+PY
+
 echo "release: signing for the App Store (team ${team})"
 rcodesign sign \
 	--p12-file "$DIST_P12" --p12-password-file "$DIST_P12_PASSWORD_FILE" \
