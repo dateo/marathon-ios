@@ -47,34 +47,44 @@ struct InboxItem: Decodable, Identifiable, Hashable, Sendable {
         a2ui = try c.decodeIfPresent([JSONValue].self, forKey: .a2ui) ?? []
     }
 
-    var kindLabel: String { Self.label(kind: kind, background: background ?? 0, open: openItems?.count ?? 0) }
+    /// The kind as the web UI and stackctl name it (StatusBadge words).
+    var badge: KindBadge { KindBadge(kind: kind, background: background ?? 0, open: openItems?.count ?? 0) }
 
-    static func label(kind: String, background: Int = 0, open: Int = 0) -> String {
-        switch kind {
-        case "permission": return "Permission"
-        case "question", "ask": return "Question"
-        case "idle":
-            if background > 0 { return "Background" }
-            return open > 0 ? "\(open) open" : "Turn finished"
-        case "interrupted": return "Interrupted"
-        case "dialog": return "Startup question"
-        default: return kind.capitalized
-        }
-    }
+    /// Waits for an answer: everything but a plain finished turn.
+    var needsYou: Bool { kind != "idle" || (openItems?.count ?? 0) > 0 }
 
-    var symbol: String {
-        switch kind {
-        case "permission": return "lock.shield"
-        case "question", "ask": return "questionmark.bubble"
-        case "idle": return (background ?? 0) > 0 ? "hourglass" : "checkmark.bubble"
-        case "interrupted": return "exclamationmark.arrow.circlepath"
-        case "dialog": return "rectangle.and.hand.point.up.left"
-        default: return "tray"
-        }
-    }
-
-    /// Needs an answer before the agent can go on (as opposed to a finished turn).
-    var isBlocking: Bool { ["permission", "question", "ask", "dialog"].contains(kind) }
+    /// Kept for notifications and banners.
+    var kindLabel: String { badge.word }
 
     var folder: String { (cwd as NSString).lastPathComponent }
+}
+
+struct KindBadge {
+    var word: String
+    var tone: Tone
+    var icon: Lucide?
+
+    init(word: String, tone: Tone, icon: Lucide? = nil) {
+        self.word = word
+        self.tone = tone
+        self.icon = icon
+    }
+
+    init(kind: String, background: Int = 0, open: Int = 0) {
+        self = Self.make(kind: kind, background: background, open: open)
+    }
+
+    static func make(kind: String, background: Int, open: Int) -> KindBadge {
+        switch kind {
+        case "permission": return KindBadge(word: "Decision", tone: .warning, icon: .clock)
+        case "question", "ask": return KindBadge(word: "Question", tone: .info, icon: .messageCircleQuestion)
+        case "dialog": return KindBadge(word: "Startup question", tone: .warning, icon: .messageCircleQuestion)
+        case "interrupted": return KindBadge(word: "Interrupted", tone: .danger, icon: .unplug)
+        case "idle":
+            if background > 0 { return KindBadge(word: "Background", tone: .info, icon: .hourglass) }
+            if open > 0 { return KindBadge(word: open == 1 ? "1 open point" : "\(open) open points", tone: .warning, icon: .listChecks) }
+            return KindBadge(word: "Idle", tone: .success)
+        default: return KindBadge(word: kind, tone: .neutral)
+        }
+    }
 }

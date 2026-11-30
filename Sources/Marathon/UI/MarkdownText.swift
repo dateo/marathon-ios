@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The Markdown the broker and Claude write: paragraphs with inline styling,
-/// headings, lists, and fenced code blocks shown verbatim in a monospaced box.
+/// The Markdown the stack and the agents write: paragraphs with inline styling,
+/// headings, lists, and fenced code blocks shown verbatim in IBM Plex Mono.
 struct MarkdownText: View {
     let source: String
     init(_ source: String) { self.source = source }
@@ -14,13 +14,14 @@ struct MarkdownText: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.space(2)) {
             ForEach(Array(Self.blocks(source).enumerated()), id: \.offset) { _, b in
                 switch b {
                 case .paragraph(let s):
-                    Text(Self.inline(s)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Text(Self.inline(s)).font(.bodyText).foregroundStyle(Theme.fg)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 case .heading(let level, let s):
-                    Text(Self.inline(s)).font(level <= 2 ? .headline : .subheadline.weight(.semibold))
+                    Text(Self.inline(s)).font(level <= 2 ? .sectionTitle : .labelText).foregroundStyle(Theme.fg)
                 case .code(let lang, let s):
                     CodeBlock(code: s, language: lang)
                 }
@@ -30,9 +31,19 @@ struct MarkdownText: View {
     }
 
     static func inline(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
-                                                            failurePolicy: .returnPartiallyParsedIfPossible)))
+        var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
+                                                                   failurePolicy: .returnPartiallyParsedIfPossible)))
             ?? AttributedString(s)
+        // Inline code in Plex Mono on the sunken ground.
+        typealias UI = AttributeScopes.SwiftUIAttributes
+        for run in a.runs where run.inlinePresentationIntent?.contains(.code) == true {
+            a[run.range][UI.FontAttribute.self] = Font.data
+            a[run.range][UI.BackgroundColorAttribute.self] = Theme.bgSunken
+        }
+        for run in a.runs where run.link != nil {
+            a[run.range][UI.ForegroundColorAttribute.self] = Theme.brand
+        }
+        return a
     }
 
     /// Splits Markdown into blocks; fences may be longer than three backticks
@@ -78,7 +89,6 @@ struct MarkdownText: View {
                 }
             }
             if trimmed.isEmpty { flush(); continue }
-            // List items keep their own lines; "- " becomes a bullet.
             if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
                 para.append("• " + trimmed.dropFirst(2))
             } else {
@@ -91,6 +101,7 @@ struct MarkdownText: View {
     }
 }
 
+/// A raw value or code: IBM Plex Mono on `bg-sunken`, with Copy.
 struct CodeBlock: View {
     var code: String
     var language: String = ""
@@ -99,25 +110,32 @@ struct CodeBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(language.isEmpty ? "code" : language).font(.caption2).foregroundStyle(.secondary)
+                Text(language.isEmpty ? "code" : language).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
                 Spacer()
                 Button {
                     UIPasteboard.general.string = code
                     copied = true
                     Haptics.selection()
                 } label: {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").font(.caption)
+                    HStack(spacing: 4) {
+                        IconView(copied ? .check : .copy, size: 14)
+                        Text(copied ? "Copied" : "Copy").font(.captionText)
+                    }
+                    .frame(minHeight: 32)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.fgMuted)
             }
-            .padding(.horizontal, 10).padding(.top, 6)
+            .padding(.horizontal, Theme.space(3))
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(code)
-                    .font(.system(.footnote, design: .monospaced))
+                    .font(.data)
+                    .foregroundStyle(Theme.fg)
                     .textSelection(.enabled)
-                    .padding(10)
+                    .padding(.horizontal, Theme.space(3))
+                    .padding(.bottom, Theme.space(3))
             }
         }
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.bgSunken, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
     }
 }

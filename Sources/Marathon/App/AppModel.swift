@@ -25,8 +25,22 @@ final class AppModel {
 
     let push = PushManager()
 
+    /// Why the sign-in screen shows again (a session ended), and the address to offer.
+    var signInReason: String?
+    var lastAddress: String {
+        get { UserDefaults.standard.string(forKey: "lastAddress") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "lastAddress") }
+    }
+
     private init() {
-        if let c = Keychain.load() { use(c) }
+        guard let c = Keychain.load() else { return }
+        if let exp = c.expires, exp < Date() {
+            lastAddress = c.baseURL.absoluteString
+            signInReason = "Your single sign-on session ended. Sign in again to continue."
+            Keychain.delete()
+            return
+        }
+        use(c)
     }
 
     private func use(_ c: BrokerConfig) {
@@ -41,11 +55,28 @@ final class AppModel {
         let probe = BrokerClient(config: c)
         _ = try await probe.data("GET", "/api/session")
         Keychain.save(c)
+        lastAddress = c.baseURL.absoluteString
+        signInReason = nil
         use(c)
         items = []
         inboxVersion = 0
         inboxLoaded = false
         await push.enable()
+    }
+
+    /// The broker no longer accepts the token or session: back to sign-in,
+    /// keeping the address. Push stays registered, so alerts keep arriving.
+    func sessionEnded() {
+        guard config != nil else { return }
+        signInReason = config?.isSSO == true
+            ? "Your single sign-on session ended. Sign in again to continue."
+            : "The stack no longer accepts this token; it may have changed. Sign in again."
+        Keychain.delete()
+        config = nil
+        client = nil
+        items = []
+        inboxVersion = 0
+        inboxLoaded = false
     }
 
     func signOut() async {
@@ -73,8 +104,8 @@ final class AppModel {
             } catch let e as URLError where e.code == .cancelled {
                 return
             } catch {
+                if (error as? BrokerError)?.isUnauthorized == true { sessionEnded(); return }
                 inboxError = error.localizedDescription
-                if (error as? BrokerError)?.isUnauthorized == true { return }
                 try? await Task.sleep(for: .seconds(5))
             }
         }
@@ -86,6 +117,7 @@ final class AppModel {
             apply(try await client.inbox())
             inboxError = nil
         } catch {
+            if (error as? BrokerError)?.isUnauthorized == true { sessionEnded(); return }
             inboxError = error.localizedDescription
         }
     }

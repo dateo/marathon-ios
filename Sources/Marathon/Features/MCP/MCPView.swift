@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The stack's MCP servers and their status in every agent. Switching a
-/// server on or off saves the whole list (with its hash) through the host worker.
+/// The stack's MCP servers and their status in every agent. Switching one on or
+/// off saves the whole list (with its hash) through the host worker.
 struct MCPView: View {
     @Environment(AppModel.self) private var model
     @State private var data: MCPResponse?
@@ -13,64 +13,81 @@ struct MCPView: View {
 
     var body: some View {
         List {
-            if let error { Section { Text(error).foregroundStyle(.red).font(.callout) } }
-            if let job { Section { JobStatusRow(job: job) } }
+            if let error { Banner(tone: .danger, title: "Not saved.", message: error).listRowBackground(Color.clear) }
+            if let job { JobStatusRow(job: job).dateoRow() }
             if let older = data?.olderRelays, !older.isEmpty {
-                Section { Text("\(older.joined(separator: ", ")) cannot report MCP servers yet: rebuild the agent image once.")
-                    .font(.caption).foregroundStyle(.orange) }
+                Banner(tone: .warning, title: "\(older.joined(separator: ", ")) cannot report MCP servers yet.",
+                       message: "Rebuild the agent image once (More › Containers › Update).")
+                    .listRowBackground(Color.clear)
             }
             if let servers = data?.config?.servers {
                 Section {
                     ForEach(servers) { s in
                         Toggle(isOn: Binding(get: { s.enabled }, set: { on in Task { await save(s, enabled: on) } })) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.name).font(.subheadline.weight(.medium))
-                                Text(s.description ?? s.target).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            VStack(alignment: .leading, spacing: Theme.space(1)) {
+                                Text(s.name).font(.tableMedium).foregroundStyle(Theme.fg)
+                                Text(s.description ?? s.target).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(2)
                                 statusLine(s)
                             }
                         }
+                        .tint(Theme.brand)
                         .disabled(!canEdit || saving)
                     }
                 } header: {
-                    Text("Stack servers")
+                    SectionHeader("Stack servers")
                 } footer: {
-                    if data?.worker != true { Text("Editing needs the host worker (stackctl serve).") }
+                    if data?.worker != true {
+                        Text("Switching servers on or off needs the host worker (stackctl serve).").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                    }
                 }
+                .dateoRow()
             }
             ForEach(data?.agents ?? []) { a in
                 let own = (a.servers ?? []).filter { $0.source != "stack" }
                 if !own.isEmpty || !(a.error ?? "").isEmpty || !(a.syncError ?? "").isEmpty {
-                    Section("\(a.agent): own servers") {
-                        if let e = a.error, !e.isEmpty { Text(e).font(.caption).foregroundStyle(.red) }
-                        if let e = a.syncError, !e.isEmpty { Text(e).font(.caption).foregroundStyle(.orange) }
+                    Section {
+                        if let e = a.error, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                        if let e = a.syncError, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.warning) }
                         ForEach(own, id: \.name) { s in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(s.name).font(.subheadline)
-                                    Text([s.source, s.target].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
+                            HStack(spacing: Theme.space(2)) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(s.name).font(.tableText).foregroundStyle(Theme.fg)
+                                    Text([s.source, s.target].compactMap { $0 }.joined(separator: " · "))
+                                        .font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                                 }
-                                Spacer()
-                                statusBadge(s.status)
+                                Spacer(minLength: 0)
+                                statusBadge(s.status ?? "unknown")
                             }
                             .swipeActions {
                                 if s.source == "agent" {
-                                    Button("Remove", role: .destructive) { Task { await remove(a.agent, s.name) } }
+                                    Button(role: .destructive) { Task { await remove(a.agent, s.name) } } label: { Label("Remove", lucide: .trash2) }
+                                        .tint(Theme.danger)
                                 }
                             }
                         }
+                    } header: {
+                        HStack(spacing: Theme.space(2)) { AgentChip(agent: a.agent); Text("own servers").font(.labelText).foregroundStyle(Theme.fgMuted).textCase(nil) }
                     }
+                    .dateoRow()
                 }
             }
         }
-        .overlay { if data == nil, error == nil { ProgressView() } }
+        .dateoList()
+        .overlay {
+            if data == nil, error == nil { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) }
+            else if data != nil, (data?.config?.servers ?? []).isEmpty, (data?.agents ?? []).isEmpty {
+                EmptyState(icon: .plug, title: "No MCP servers in the list", message: "Add servers in stackctl or on the web; every agent gets them within seconds.")
+            }
+        }
         .navigationTitle("MCP servers")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await check() } } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Check now")
+                Button { Task { await check() } } label: { IconView(.refreshCw, size: 20) }.accessibilityLabel("Check now")
             }
         }
         .refreshable { await load() }
         .polling(every: 10) { await load() }
+        .dateoScreen()
     }
 
     /// One badge per agent for a stack server: its status there.
@@ -79,21 +96,36 @@ struct MCPView: View {
             ForEach(data?.agents ?? []) { a in
                 let st = a.servers?.first { $0.name == s.name && $0.source == "stack" }?.status
                     ?? (s.enabled ? "missing" : "off")
-                Badge(text: "\(a.agent): \(label(st))", color: color(st))
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(a.agent)).frame(width: 8, height: 8)
+                    statusBadge(st)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(a.agent): \(label(st))")
             }
         }
     }
 
-    private func statusBadge(_ st: String?) -> some View { Badge(text: label(st ?? "unknown"), color: color(st ?? "")) }
+    private func statusBadge(_ st: String) -> some View { StatusBadge(word: label(st), tone: tone(st)) }
 
-    private func label(_ st: String) -> String { st == "needs_auth" ? "needs sign-in" : st }
-
-    private func color(_ st: String) -> Color {
+    private func label(_ st: String) -> String {
         switch st {
-        case "connected": return .green
-        case "needs_auth", "pending", "missing": return .orange
-        case "failed": return .red
-        default: return .gray
+        case "connected": return "Connected"
+        case "needs_auth": return "Needs sign-in"
+        case "failed": return "Not connected"
+        case "pending": return "Connecting…"
+        case "disabled", "off": return "Off"
+        case "missing": return "Missing"
+        default: return "Unknown"
+        }
+    }
+
+    private func tone(_ st: String) -> Tone {
+        switch st {
+        case "connected": return .success
+        case "needs_auth", "pending", "missing": return .warning
+        case "failed": return .danger
+        default: return .neutral
         }
     }
 
@@ -103,6 +135,7 @@ struct MCPView: View {
             data = try await client.get("/api/mcp", as: MCPResponse.self)
             error = nil
         } catch {
+            if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
             self.error = error.localizedDescription
         }
     }

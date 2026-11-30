@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Operations the host worker runs (container updates, session resume, MCP
-/// saves): queued with one request, then polled until done or failed.
+/// saves): queued with one request, then followed until done or failed.
 enum HostJobs {
     static func start(_ client: BrokerClient, _ body: JSONValue, path: String = "/api/containers/action") async throws -> HostJob {
         let r = try await client.post(path, body)
@@ -13,16 +13,27 @@ enum HostJobs {
         try await client.get("/api/containers/job", query: ["id": id, "from": String(from)])
     }
 
-    /// Polls until the job ends; throws its error if it failed.
+    /// Follows the job until it ends; throws its reason if it did not succeed.
     static func wait(_ client: BrokerClient, _ id: String, timeout: TimeInterval = 600) async throws -> HostJob {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
             let o = try await output(client, id)
-            if o.job.state == "failed" { throw BrokerError.http(500, o.job.error ?? "The operation failed.") }
+            if o.job.state == "failed" { throw BrokerError.http(500, o.job.error ?? "The operation stopped before it finished; its output is under More › Containers.") }
             if o.job.state == "done" { return o.job }
             try await Task.sleep(for: .milliseconds(800))
         }
-        throw BrokerError.http(504, "The operation did not finish in time; see Containers.")
+        throw BrokerError.http(504, "The operation is still running after \(Int(timeout / 60)) min; follow it under More › Containers.")
+    }
+}
+
+extension HostJob {
+    var badge: KindBadge {
+        switch state {
+        case "done": return KindBadge(word: "Done", tone: .success, icon: .circleCheck)
+        case "failed": return KindBadge(word: "Did not finish", tone: .danger, icon: .circleX)
+        case "queued": return KindBadge(word: "Queued", tone: .neutral, icon: .clock)
+        default: return KindBadge(word: "Running", tone: .info, icon: .loaderCircle)
+        }
     }
 }
 
@@ -30,24 +41,25 @@ struct JobStatusRow: View {
     var job: HostJob
 
     var body: some View {
-        HStack {
-            switch job.state {
-            case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            case "failed": Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-            default: ProgressView()
+        let b = job.badge
+        VStack(alignment: .leading, spacing: Theme.space(1)) {
+            HStack(spacing: Theme.space(2)) {
+                StatusBadge(word: b.word, tone: b.tone, icon: b.icon, spinning: job.state == "running")
+                Text(job.title).font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(Format.relative(job.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
             }
-            VStack(alignment: .leading) {
-                Text(job.title).font(.subheadline)
-                if let e = job.error, !e.isEmpty { Text(e).font(.caption).foregroundStyle(.red) }
-                else if let labels = job.labels, let step = job.step, labels.indices.contains(step), !job.finished {
-                    Text(labels[step]).font(.caption).foregroundStyle(.secondary)
-                }
+            if let e = job.error, !e.isEmpty {
+                Text(e).font(.captionText).foregroundStyle(Theme.danger)
+            } else if let labels = job.labels, let step = job.step, labels.indices.contains(step), !job.finished {
+                Text("Step \(step + 1) of \(labels.count): \(labels[step])…").font(.captionText).foregroundStyle(Theme.fgMuted)
             }
         }
+        .padding(.vertical, 2)
     }
 }
 
-/// An operation's output, following it while it runs.
+/// An operation's output in IBM Plex Mono, following it while it runs.
 struct JobLogView: View {
     @Environment(AppModel.self) private var model
     let jobId: String
@@ -61,25 +73,32 @@ struct JobLogView: View {
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                        Text(l).font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                        Text(l).font(.dataSmall).foregroundStyle(Theme.fg).textSelection(.enabled)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding()
+                .padding(Theme.space(4))
             }
             .onChange(of: lines.count) { _, _ in proxy.scrollTo("end") }
         }
+        .background(Theme.bgSunken)
         .safeAreaInset(edge: .top) {
-            if let job { JobStatusRow(job: job).padding().frame(maxWidth: .infinity, alignment: .leading).background(.bar) }
+            if let job {
+                JobStatusRow(job: job).padding(Theme.space(4)).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.bgSurface)
+                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
+            }
         }
-        .overlay { if let error { Notice(title: "No output", message: error) } }
+        .overlay { if let error { EmptyState(icon: .fileText, title: "No output", message: error) } }
         .navigationTitle(job?.title ?? "Operation")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: lines.joined(separator: "\n")) { Image(systemName: "square.and.arrow.up") }
+                ShareLink(item: lines.joined(separator: "\n")) { IconView(.copy, size: 20) }
+                    .accessibilityLabel("Share the output")
             }
         }
+        .dateoScreen()
         .task {
             guard let client = model.client else { return }
             while !Task.isCancelled {

@@ -28,12 +28,12 @@ final class PushManager {
 
     func registerCategories() {
         let allow = UNNotificationAction(identifier: Self.allowAction, title: "Allow",
-                                         options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "checkmark"))
+                                         options: [.authenticationRequired])
         let deny = UNNotificationAction(identifier: Self.denyAction, title: "Deny",
-                                        options: [.authenticationRequired, .destructive], icon: UNNotificationActionIcon(systemImageName: "xmark"))
+                                        options: [.authenticationRequired, .destructive])
         let reply = UNTextInputNotificationAction(identifier: Self.replyAction, title: "Reply",
-                                                  options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
-                                                  textInputButtonTitle: "Send", textInputPlaceholder: "Next prompt for Claude…")
+                                                  options: [.authenticationRequired],
+                                                  textInputButtonTitle: "Send", textInputPlaceholder: "Next prompt…")
         let categories: Set<UNNotificationCategory> = [
             UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.idleCategory, actions: [reply], intentIdentifiers: []),

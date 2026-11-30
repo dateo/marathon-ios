@@ -1,81 +1,244 @@
+import AuthenticationServices
 import SwiftUI
 import UIKit
 
-/// Sign in with the link stackctl shows (`W`): scan its QR code, paste it, or
-/// enter the address and token by hand.
+/// The dateo LoginPage on a phone: a `nav-bg` band with the reversed lockup,
+/// then the form. First the stack (scan stackctl's sign-in code, paste its link
+/// or type the address), then how to sign in: single sign-on first when the
+/// stack has it, the inbox token when the stack allows it.
 struct SignInView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.webAuthenticationSession) private var webAuth
+
     @State private var address = ""
     @State private var token = ""
-    @State private var busy = false
+    @State private var node: NodeInfo?
+    @State private var baseURL: URL?
+    @State private var busy: String?
     @State private var error: String?
     @State private var scanning = false
+    @FocusState private var focus: Field?
+
+    enum Field { case address, token }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("marathon").font(.largeTitle.bold())
-                        Text("Answer your Claude Code agents from your phone. In stackctl, press **W** and scan the sign-in QR code.")
-                            .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: 0) {
+                brandBand
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sign in").font(.custom(Plex.semibold, size: 24, relativeTo: .title)).foregroundStyle(Theme.fg)
+                        Text(node.map { "to \($0.name)" } ?? "to your stack").font(.bodyText).foregroundStyle(Theme.fgMuted)
                     }
-                    .padding(.vertical, 6)
-                }
-                Section {
-                    Button { scanning = true } label: { Label("Scan sign-in QR code", systemImage: "qrcode.viewfinder") }
-                    Button {
-                        if let s = UIPasteboard.general.string { address = s; Task { await signIn() } }
-                    } label: { Label("Paste sign-in link", systemImage: "doc.on.clipboard") }
-                }
-                Section {
-                    TextField("http://10.8.0.2:8791", text: $address)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("BROKER_TOKEN (not needed with a #token link)", text: $token)
-                } header: {
-                    Text("By hand")
-                } footer: {
-                    Text("The broker speaks plain HTTP: reach it over a VPN such as WireGuard, and add this phone's address to BROKER_ALLOW.")
-                }
-                Section {
-                    Button {
-                        Task { await signIn() }
-                    } label: {
-                        HStack { if busy { ProgressView() }; Text("Sign in").bold() }.frame(maxWidth: .infinity)
+                    if let reason = model.signInReason, error == nil {
+                        Banner(tone: .warning, title: reason)
                     }
-                    .disabled(address.isEmpty || busy)
+                    if let error {
+                        Banner(tone: .danger, title: error)
+                    }
+                    if node == nil { stackStep } else { methodStep }
                 }
-                if let error {
-                    Section { Text(error).foregroundStyle(.red) }
-                }
+                .frame(maxWidth: 380, alignment: .leading)
+                .padding(.horizontal, Theme.space(6))
+                .padding(.vertical, Theme.space(8))
+                footer
             }
-            .navigationTitle("Sign in")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $scanning) {
-                QRScannerView { code in
-                    scanning = false
-                    address = code
-                    Task { await signIn() }
-                }
-                .ignoresSafeArea()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Theme.bgSurface)
+        .font(.bodyText)
+        .tint(Theme.brand)
+        .onAppear { if address.isEmpty { address = model.lastAddress } }
+        .sheet(isPresented: $scanning) {
+            QRScannerView { code in
+                scanning = false
+                address = code
+                Task { await connect(link: code) }
             }
+            .ignoresSafeArea()
         }
     }
 
-    private func signIn() async {
-        guard let c = BrokerConfig.parse(link: address, token: token) else {
-            error = "Enter the broker address and its token, or use the sign-in link with #token=…"
+    // MARK: Parts
+
+    private var brandBand: some View {
+        ZStack(alignment: .bottomLeading) {
+            Theme.navBg.ignoresSafeArea(edges: .top)
+            MarathonMark(kind: .wordmarkByDateo, height: 40, onDark: true)
+                .padding(.horizontal, Theme.space(6))
+                .padding(.bottom, Theme.space(5))
+        }
+        .frame(height: 96)
+    }
+
+    /// Step 1: which stack.
+    @ViewBuilder private var stackStep: some View {
+        Button { scanning = true } label: { ButtonLabel("Scan sign-in code", icon: .qrCode) }
+            .buttonStyle(.primary)
+        Button {
+            if let s = UIPasteboard.general.string { address = s; Task { await connect(link: s) } }
+        } label: { ButtonLabel("Paste sign-in link", icon: .clipboardPaste) }
+            .buttonStyle(.standard)
+        Text("In stackctl, press W on the Inbox tab: it shows the code and the link.")
+            .font(.captionText).foregroundStyle(Theme.fgSubtle)
+
+        divider("or enter the address")
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Stack address").font(.labelText).foregroundStyle(Theme.fg)
+            TextField("http://10.8.0.2:8791…", text: $address)
+                .font(.data)
+                .keyboardType(.URL).textContentType(.URL)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($focus, equals: .address)
+                .submitLabel(.continue)
+                .onSubmit { Task { await connect(link: address) } }
+                .inputStyle()
+        }
+        Button { Task { await connect(link: address) } } label: { ButtonLabel("Continue", busy: busy == "connect") }
+            .buttonStyle(.standard)
+            .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || busy != nil)
+        Text("The stack speaks plain HTTP: reach it over a VPN such as WireGuard, and add this phone's address to BROKER_ALLOW.")
+            .font(.captionText).foregroundStyle(Theme.fgSubtle)
+    }
+
+    /// Step 2: single sign-on first, then the inbox token.
+    @ViewBuilder private var methodStep: some View {
+        let n = node!
+        if n.sso == true {
+            if n.ssoApp == true {
+                Button { Task { await signInSSO() } } label: { ButtonLabel("Sign in with SSO", icon: .logIn, busy: busy == "sso") }
+                    .buttonStyle(.primary)
+                    .disabled(busy != nil)
+            } else {
+                Banner(tone: .warning, title: "This stack cannot sign in apps through SSO yet.",
+                       message: "Update the stack's session broker; until then sign in on the web, or with the inbox token if the stack allows it.")
+            }
+        }
+        if n.tokenSignIn != false {
+            if n.sso == true { divider("or with the inbox token") }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Inbox token").font(.labelText).foregroundStyle(Theme.fg)
+                SecureField("BROKER_TOKEN from the stack's .env…", text: $token)
+                    .font(.data)
+                    .textContentType(.password)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focus, equals: .token)
+                    .submitLabel(.go)
+                    .onSubmit { Task { await signInToken() } }
+                    .inputStyle()
+            }
+            Button { Task { await signInToken() } } label: { ButtonLabel("Sign in", busy: busy == "token") }
+                .buttonStyle(DateoButtonStyle(role: n.sso == true && n.ssoApp == true ? .standard : .primary))
+                .disabled(token.isEmpty || busy != nil)
+        } else if n.sso != true {
+            Banner(tone: .danger, title: "This stack offers no sign-in the app can use.",
+                   message: "Ask its owner to set up single sign-on or allow the inbox token.")
+        }
+        Button("Use another stack") {
+            node = nil
+            baseURL = nil
+            token = ""
+            error = nil
+        }
+        .font(.labelText)
+        .foregroundStyle(Theme.brand)
+        .frame(minHeight: Theme.targetTouch)
+    }
+
+    @ViewBuilder private var footer: some View {
+        VStack(spacing: 4) {
+            if let baseURL {
+                Text(baseURL.absoluteString).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+            }
+            Text("marathon \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                .font(.captionText).foregroundStyle(Theme.fgSubtle)
+        }
+        .padding(.bottom, Theme.space(6))
+    }
+
+    private func divider(_ text: String) -> some View {
+        HStack(spacing: Theme.space(3)) {
+            Rectangle().fill(Theme.border).frame(height: 1)
+            Text(text).font(.captionText).foregroundStyle(Theme.fgSubtle).fixedSize()
+            Rectangle().fill(Theme.border).frame(height: 1)
+        }
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Actions
+
+    /// Finds the stack behind a link or address; a link with a token signs in
+    /// right away when the stack allows the token.
+    private func connect(link: String) async {
+        guard let c = BrokerConfig.parse(link: link) else {
+            error = "This is not a stack address. Enter it like http://10.8.0.2:8791, or scan the code stackctl shows."
             return
         }
-        busy = true
+        busy = "connect"
         error = nil
-        defer { busy = false }
+        defer { busy = nil }
         do {
-            try await model.signIn(c)
+            let n = try await BrokerClient.node(at: c.baseURL)
+            baseURL = c.baseURL
+            node = n
+            if !c.token.isEmpty {
+                if n.tokenSignIn == false {
+                    error = "This stack allows only single sign-on, so the link's token cannot sign you in. Use Sign in with SSO."
+                } else {
+                    token = c.token
+                    await signInToken()
+                }
+            } else if n.sso != true {
+                focus = .token
+            }
+        } catch {
+            self.error = "The stack at \(c.baseURL.absoluteString) does not answer: \(error.localizedDescription) Check the address and that this phone reaches it (VPN)."
+            Haptics.error()
+        }
+    }
+
+    private func signInToken() async {
+        guard let baseURL, !token.isEmpty else { return }
+        busy = "token"
+        error = nil
+        defer { busy = nil }
+        do {
+            try await model.signIn(BrokerConfig(baseURL: baseURL, token: token, method: .token))
             Haptics.success()
+        } catch let e as BrokerError where e.isUnauthorized {
+            error = "This token does not match the stack's BROKER_TOKEN. Copy the sign-in link again in stackctl, or scan its code."
+            Haptics.error()
         } catch {
             self.error = error.localizedDescription
             Haptics.error()
         }
+    }
+
+    private func signInSSO() async {
+        guard let baseURL else { return }
+        busy = "sso"
+        error = nil
+        defer { busy = nil }
+        do {
+            let c = try await SSO.signIn(baseURL: baseURL, using: webAuth)
+            try await model.signIn(c)
+            Haptics.success()
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            // Closed the sheet: nothing to report.
+        } catch {
+            self.error = error.localizedDescription
+            Haptics.error()
+        }
+    }
+}
+
+extension View {
+    /// A text input: `bg-surface`, `control-border`, `radius-md`, 44 pt on touch.
+    func inputStyle() -> some View {
+        self
+            .padding(.horizontal, Theme.space(3))
+            .frame(minHeight: Theme.targetTouch)
+            .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.controlBorder, lineWidth: 1))
     }
 }

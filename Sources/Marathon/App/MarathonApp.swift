@@ -5,6 +5,10 @@ struct MarathonApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel.shared
 
+    init() {
+        Appearance.apply()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -23,26 +27,29 @@ struct RootView: View {
             if model.config == nil {
                 SignInView()
             } else {
+                // Order of tasks (dateo, marathon): the inbox and the agents first,
+                // then conversations and sessions, then usage, then the stack.
                 TabView(selection: $model.tab) {
                     NavigationStack(path: $model.inboxPath) { InboxView() }
-                        .tabItem { Label("Inbox", systemImage: "tray") }
+                        .tabItem { Label("Inbox", lucide: .inbox) }
                         .badge(model.items.count)
                         .tag(Tab.inbox)
                     NavigationStack { AgentsView() }
-                        .tabItem { Label("Agents", systemImage: "person.3") }
+                        .tabItem { Label("Agents", lucide: .bot) }
                         .tag(Tab.agents)
                     NavigationStack { SessionsView() }
-                        .tabItem { Label("Sessions", systemImage: "list.bullet.rectangle") }
+                        .tabItem { Label("Sessions", lucide: .messagesSquare) }
                         .tag(Tab.sessions)
                     NavigationStack { UsageView() }
-                        .tabItem { Label("Usage", systemImage: "chart.bar") }
+                        .tabItem { Label("Usage", lucide: .chartColumn) }
                         .tag(Tab.usage)
                     NavigationStack { MoreView() }
-                        .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                        .tabItem { Label("More", lucide: .ellipsis) }
                         .tag(Tab.more)
                 }
+                .tint(Theme.brand)
                 // The inbox stays live while the app is in the foreground; in the
-                // background, APNs pushes from the broker take over.
+                // background, push notifications from the stack take over.
                 .task(id: phase == .active ? model.config?.baseURL : nil) {
                     guard phase == .active else { return }
                     await model.runInbox()
@@ -52,13 +59,41 @@ struct RootView: View {
     }
 }
 
+extension View {
+    /// The small marathon symbol at the leading edge of the frame bar (top bar on phones).
+    func brandToolbar() -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                MarathonMark(kind: .symbolSmall, height: 24, onDark: true)
+            }
+        }
+    }
+}
+
 struct MoreView: View {
     var body: some View {
         List {
-            NavigationLink { ContainersView() } label: { Label("Containers", systemImage: "shippingbox") }
-            NavigationLink { MCPView() } label: { Label("MCP servers", systemImage: "point.3.connected.trianglepath.dotted") }
-            NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gear") }
+            Section {
+                NavigationLink { ContainersView() } label: { row("Containers", .container) }
+                NavigationLink { MCPView() } label: { row("MCP servers", .plug) }
+            } header: { SectionHeader("Stack") }
+            .dateoRow()
+            Section {
+                NavigationLink { SettingsView() } label: { row("Settings", .settings) }
+            }
+            .dateoRow()
         }
+        .dateoList()
         .navigationTitle("More")
+        .brandToolbar()
+        .dateoScreen()
+    }
+
+    private func row(_ title: String, _ icon: Lucide) -> some View {
+        HStack(spacing: Theme.space(3)) {
+            IconView(icon, size: 20).foregroundStyle(Theme.fgMuted)
+            Text(title).font(.bodyText)
+        }
+        .frame(minHeight: Theme.targetTouch)
     }
 }

@@ -12,6 +12,8 @@ let package = Package(
     targets: [
         .target(
             name: "Marathon",
+            // IBM Plex Sans and Mono (SIL OFL 1.1), the dateo Design System's typefaces.
+            resources: [.copy("Resources/Fonts")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

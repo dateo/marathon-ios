@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Renders an `A2UISurface` natively. Buttons send their action through
-/// `onAction`; the caller posts it to `/api/action` and decides what follows.
+/// Renders an `A2UISurface` natively, with the dateo components. Buttons send
+/// their action through `onAction`; the caller posts it to `/api/action`.
 struct A2UISurfaceView: View {
     @Bindable var surface: A2UISurface
     var onAction: (A2UISurface.Button, JSONValue) async throws -> Void
@@ -11,40 +11,50 @@ struct A2UISurfaceView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Theme.space(4)) {
                 node(surface.rootId)
             }
-            .padding()
+            .padding(Theme.space(4))
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
+        .background(Theme.bgPage)
         .safeAreaInset(edge: .bottom) { actionBar }
     }
 
+    /// The surface's buttons in the footer: the primary first, one per region.
     @ViewBuilder private var actionBar: some View {
         let buttons = surface.actionButtons
         if !buttons.isEmpty {
-            VStack(spacing: 8) {
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
-                }
+            VStack(spacing: Theme.space(2)) {
+                if let error { Banner(tone: .danger, title: "Not sent.", message: error) }
                 ForEach(buttons) { b in
-                    SwiftUI.Button {
+                    Button {
                         Task { await run(b) }
                     } label: {
-                        HStack {
-                            if busy == b.id { ProgressView().controlSize(.small) }
-                            Text(b.label).fontWeight(b.primary ? .semibold : .regular)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 30)
+                        ButtonLabel(b.label, icon: icon(for: b), busy: busy == b.id)
                     }
-                    .modifier(ButtonVariant(primary: b.primary, destructive: b.event.hasSuffix(".deny")))
+                    .buttonStyle(DateoButtonStyle(role: b.primary ? .primary : isDestructive(b) ? .danger : .standard))
                     .disabled(busy != nil)
                 }
             }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(.bar)
+            .padding(.horizontal, Theme.space(4))
+            .padding(.vertical, Theme.space(3))
+            .background(Theme.bgSurface)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
+        }
+    }
+
+    private func isDestructive(_ b: A2UISurface.Button) -> Bool { b.event.hasSuffix(".deny") }
+
+    private func icon(for b: A2UISurface.Button) -> Lucide? {
+        switch b.event.split(separator: ".").last ?? "" {
+        case "allow", "allow_always": return .check
+        case "deny": return .x
+        case "reply", "answer", "continue": return .arrowUp
+        case "release": return .squareTerminal
+        case "start": return .play
+        default: return nil
         }
     }
 
@@ -67,15 +77,15 @@ struct A2UISurfaceView: View {
         case "Card", "Column":
             if let child = c["child"]?.string { return node(child) }
             let kids = (c["children"]?.array ?? []).compactMap(\.string)
-            return AnyView(VStack(alignment: .leading, spacing: 14) { ForEach(kids, id: \.self) { node($0) } })
+            return AnyView(VStack(alignment: .leading, spacing: Theme.space(4)) { ForEach(kids, id: \.self) { node($0) } })
         case "Row":
             if surface.isButtonRow(c) { return AnyView(EmptyView()) } // in the action bar
             let kids = (c["children"]?.array ?? []).compactMap(\.string)
-            return AnyView(FlowLayout(spacing: 8) { ForEach(kids, id: \.self) { node($0) } })
+            return AnyView(FlowLayout(spacing: Theme.space(2)) { ForEach(kids, id: \.self) { node($0) } })
         case "Text":
             let s = c["text"]?.string ?? ""
             if c["variant"]?.string == "caption" {
-                return AnyView(Text(s).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled))
+                return AnyView(Text(s).font(.captionText).foregroundStyle(Theme.fgSubtle).textSelection(.enabled))
             }
             return AnyView(MarkdownText(s))
         case "TextField":
@@ -84,25 +94,12 @@ struct A2UISurfaceView: View {
             return AnyView(A2UIChoicePicker(surface: surface, component: c))
         case "Button":
             if let b = surface.button(c) {
-                return AnyView(SwiftUI.Button(b.label) { Task { await run(b) } }.buttonStyle(.bordered))
+                return AnyView(Button { Task { await run(b) } } label: { ButtonLabel(b.label) }
+                    .buttonStyle(DateoButtonStyle(role: .standard, fullWidth: false)))
             }
             return AnyView(EmptyView())
         default:
             return AnyView(EmptyView())
-        }
-    }
-}
-
-private struct ButtonVariant: ViewModifier {
-    var primary: Bool
-    var destructive: Bool
-    func body(content: Content) -> some View {
-        if primary {
-            content.buttonStyle(.borderedProminent)
-        } else if destructive {
-            content.buttonStyle(.bordered).tint(.red)
-        } else {
-            content.buttonStyle(.bordered)
         }
     }
 }
@@ -113,22 +110,25 @@ private struct A2UITextField: View {
 
     var body: some View {
         let label = component["label"]?.string ?? ""
-        let placeholder = component["placeholder"]?.string ?? label
+        let placeholder = (component["placeholder"]?.string ?? "")
         let variant = component["variant"]?.string
         let path = A2UISurface.boundPath(component["value"]) ?? "/" + (component["id"]?.string ?? "field")
         let binding = Binding(get: { surface.text(at: path) }, set: { surface.setText($0, at: path) })
         VStack(alignment: .leading, spacing: 6) {
-            if !label.isEmpty { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+            if !label.isEmpty { Text(label).font(.labelText).foregroundStyle(Theme.fg) }
             Group {
                 if variant == "longText" {
-                    TextField(placeholder, text: binding, axis: .vertical).lineLimit(3...12)
+                    TextField(placeholder, text: binding, axis: .vertical)
+                        .lineLimit(3...12)
+                        .padding(.vertical, Theme.space(3))
                 } else {
                     TextField(placeholder, text: binding)
                         .keyboardType(variant == "number" ? .decimalPad : .default)
                 }
             }
-            .textFieldStyle(.roundedBorder)
+            .font(.bodyText)
             .textInputAutocapitalization(.sentences)
+            .inputStyle()
         }
     }
 }
@@ -149,17 +149,23 @@ private struct A2UIChoicePicker: View {
         }
         let selected = surface.selection(at: path)
 
-        VStack(alignment: .leading, spacing: 8) {
-            if !label.isEmpty { MarkdownText(label).font(.subheadline.weight(.medium)) }
-            if multi { Text("Select all that apply").font(.caption).foregroundStyle(.secondary) }
+        VStack(alignment: .leading, spacing: Theme.space(2)) {
+            if !label.isEmpty { MarkdownText(label) }
+            if multi { Text("Select all that apply").font(.captionText).foregroundStyle(Theme.fgSubtle) }
             if chips {
-                FlowLayout(spacing: 8) {
+                FlowLayout(spacing: Theme.space(2)) {
                     ForEach(options, id: \.self) { o in
                         let on = selected.contains(o.value)
-                        SwiftUI.Button { toggle(o.value, multi: multi, path: path) } label: {
-                            Text(o.label).padding(.horizontal, 14).padding(.vertical, 8)
-                                .background(on ? Color.accentColor : Color(.secondarySystemFill), in: Capsule())
-                                .foregroundStyle(on ? Color.white : Color.primary)
+                        Button { toggle(o.value, multi: multi, path: path) } label: {
+                            HStack(spacing: 6) {
+                                if on { IconView(.check, size: 14) }
+                                Text(o.label).font(.labelText)
+                            }
+                            .padding(.horizontal, Theme.space(3))
+                            .frame(minHeight: Theme.targetTouch - 8)
+                            .background(on ? Theme.brandSoft : Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(on ? Theme.brand : Theme.controlBorder, lineWidth: 1))
+                            .foregroundStyle(on ? Theme.brand : Theme.fg)
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -169,22 +175,25 @@ private struct A2UIChoicePicker: View {
                 VStack(spacing: 0) {
                     ForEach(Array(options.enumerated()), id: \.offset) { i, o in
                         let on = selected.contains(o.value)
-                        SwiftUI.Button { toggle(o.value, multi: multi, path: path) } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Image(systemName: on ? (multi ? "checkmark.square.fill" : "largecircle.fill.circle")
-                                                     : (multi ? "square" : "circle"))
-                                    .foregroundStyle(on ? Color.accentColor : .secondary)
-                                Text(o.label).frame(maxWidth: .infinity, alignment: .leading)
+                        Button { toggle(o.value, multi: multi, path: path) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.space(3)) {
+                                Mark(multi: multi, on: on).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                                Text(o.label).font(.tableText).foregroundStyle(Theme.fg)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .padding(.vertical, 10).padding(.horizontal, 12)
+                            .padding(.vertical, Theme.space(3)).padding(.horizontal, Theme.space(3))
+                            .frame(minHeight: Theme.targetTouch)
+                            .background(on ? Theme.bgSelected : Color.clear)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
-                        if i < options.count - 1 { Divider().padding(.leading, 40) }
+                        if i < options.count - 1 { Rectangle().fill(Theme.border).frame(height: 1) }
                     }
                 }
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                .background(Theme.bgSurface)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLg))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).stroke(Theme.border, lineWidth: 1))
             }
         }
     }
@@ -200,5 +209,27 @@ private struct A2UIChoicePicker: View {
         }
         surface.setSelection(sel, at: path)
         Haptics.selection()
+    }
+}
+
+/// A radio button or checkbox mark.
+private struct Mark: View {
+    var multi: Bool
+    var on: Bool
+
+    var body: some View {
+        ZStack {
+            if multi {
+                RoundedRectangle(cornerRadius: Theme.radiusSm)
+                    .fill(on ? Theme.brand : Theme.bgSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSm).stroke(on ? Theme.brand : Theme.controlBorder, lineWidth: 1.5))
+                if on { IconView(.check, size: 14).foregroundStyle(Theme.brandInk) }
+            } else {
+                Circle().stroke(on ? Theme.brand : Theme.controlBorder, lineWidth: 1.5)
+                if on { Circle().fill(Theme.brand).padding(5) }
+            }
+        }
+        .frame(width: 20, height: 20)
+        .accessibilityHidden(true)
     }
 }

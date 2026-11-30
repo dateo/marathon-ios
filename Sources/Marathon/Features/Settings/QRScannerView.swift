@@ -39,7 +39,7 @@ struct QRScannerView: UIViewControllerRepresentable {
             layer.videoGravity = .resizeAspectFill
             view.layer.addSublayer(layer)
             preview = layer
-            showMessage("Point the camera at the QR code stackctl shows (W).", top: false)
+            showMessage("Point the camera at the sign-in code stackctl shows (W on the Inbox tab).", top: false)
         }
 
         override func viewDidLayoutSubviews() {
@@ -72,7 +72,7 @@ struct QRScannerView: UIViewControllerRepresentable {
             label.textColor = .white
             label.numberOfLines = 0
             label.textAlignment = .center
-            label.font = .preferredFont(forTextStyle: .headline)
+            label.font = Plex.uiFont(Plex.medium, 17, relativeTo: .headline)
             label.backgroundColor = UIColor.black.withAlphaComponent(0.55)
             label.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(label)

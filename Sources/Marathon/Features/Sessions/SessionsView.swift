@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// All sessions, running and ended, as the host worker reports them. Ended
-/// sessions can be resumed or deleted (through the host worker).
+/// All sessions, running and ended. Ended ones can be resumed or deleted (the
+/// host worker does it).
 struct SessionsView: View {
     @Environment(AppModel.self) private var model
     @State private var sessions: [StoredSession] = []
+    @State private var activity: [String: SessionActivity] = [:]
     @State private var workerConnected = true
     @State private var errors: [String: String] = [:]
     @State private var error: String?
     @State private var search = ""
     @State private var agentFilter = ""
+    @State private var runningOnly = false
     @State private var loaded = false
     @State private var job: HostJob?
     @State private var confirmDelete: StoredSession?
@@ -18,7 +20,7 @@ struct SessionsView: View {
 
     private var shown: [StoredSession] {
         sessions.filter { s in
-            (agentFilter.isEmpty || s.agent == agentFilter) &&
+            (agentFilter.isEmpty || s.agent == agentFilter) && (!runningOnly || s.live != nil) &&
             (search.isEmpty || [s.label, s.cwd ?? "", s.gitBranch ?? "", s.agent].contains { $0.localizedCaseInsensitiveContains(search) })
         }
         .sorted { ($0.lastActivity ?? 0) > ($1.lastActivity ?? 0) }
@@ -27,62 +29,109 @@ struct SessionsView: View {
     var body: some View {
         List {
             if !workerConnected {
-                Section { Label("No host worker is connected: resume and delete need `stackctl serve` on the host.", systemImage: "bolt.horizontal.circle")
-                    .font(.callout).foregroundStyle(.orange) }
+                Banner(tone: .warning, title: "No host worker is connected.",
+                       message: "Resume and delete need stackctl serve (or stackctl) running on the host.")
+                    .listRowBackground(Color.clear)
             }
-            if let error { Section { Text(error).foregroundStyle(.red).font(.callout) } }
+            if let error {
+                Banner(tone: .danger, title: "Sessions could not be loaded.", message: error).listRowBackground(Color.clear)
+            }
             ForEach(errors.sorted(by: { $0.key < $1.key }), id: \.key) { agent, msg in
-                Text("\(agent): \(msg)").font(.caption).foregroundStyle(.red)
+                Banner(tone: .warning, title: "\(agent) did not report its sessions.", message: msg).listRowBackground(Color.clear)
             }
-            if let job { JobStatusRow(job: job) }
-            ForEach(shown, id: \.key) { s in
-                NavigationLink {
-                    ChatView(agent: s.agent, session: s.id, title: s.label)
-                } label: {
-                    StoredSessionRow(session: s)
-                }
-                .disabled(s.id.isEmpty)
-                .swipeActions {
-                    if s.live == nil, !s.id.isEmpty, workerConnected {
-                        Button("Delete", role: .destructive) { confirmDelete = s }
-                        Button("Resume") { Task { await run("session_resume", s) } }.tint(.blue)
+            if let job { JobStatusRow(job: job).dateoRow() }
+            Section {
+                ForEach(shown, id: \.key) { s in
+                    NavigationLink {
+                        ChatView(agent: s.agent, session: s.id, title: s.label)
+                    } label: {
+                        StoredSessionRow(session: s, state: state(of: s))
+                    }
+                    .disabled(s.id.isEmpty)
+                    .swipeActions {
+                        if s.live == nil, !s.id.isEmpty, workerConnected {
+                            Button(role: .destructive) { confirmDelete = s } label: { Label("Delete", lucide: .trash2) }
+                                .tint(Theme.danger)
+                            Button { Task { await run("session_resume", s) } } label: { Label("Resume", lucide: .play) }
+                                .tint(Theme.brand)
+                        }
                     }
                 }
             }
+            .dateoRow()
         }
-        .searchable(text: $search, prompt: "Title, folder, branch")
+        .dateoList()
+        .searchable(text: $search, prompt: "Title, folder, branch…")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Toggle("Running only", isOn: $runningOnly)
                     Picker("Agent", selection: $agentFilter) {
                         Text("All agents").tag("")
                         ForEach(agents, id: \.self) { Text($0).tag($0) }
                     }
-                } label: { Image(systemName: agentFilter.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                } label: { IconView(.funnel, size: 20) }
+                .accessibilityLabel("Filter")
             }
         }
         .overlay {
-            if !loaded { ProgressView() }
-            else if shown.isEmpty, error == nil { Notice(title: "No sessions", symbol: "list.bullet.rectangle") }
+            if !loaded { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) }
+            else if shown.isEmpty, error == nil {
+                if sessions.isEmpty {
+                    EmptyState(icon: .messagesSquare, title: "No sessions", message: "Sessions appear once an agent has run one.")
+                } else {
+                    EmptyState(icon: .funnel, title: "No sessions match", message: "Nothing matches the search and filters.") {
+                        Button("Clear filters") { search = ""; agentFilter = ""; runningOnly = false }
+                            .buttonStyle(DateoButtonStyle(role: .standard, fullWidth: false))
+                    }
+                }
+            }
         }
-        .confirmationDialog("Delete this session's transcript?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+        .confirmationDialog("Delete this session?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                             titleVisibility: .visible, presenting: confirmDelete) { s in
-            Button("Delete", role: .destructive) { Task { await run("session_delete", s) } }
-        } message: { s in Text(s.label) }
+            Button("Delete the session", role: .destructive) { Task { await run("session_delete", s) } }
+        } message: { s in Text("“\(s.label)” and its transcript are removed from \(s.agent). This cannot be undone.") }
         .navigationTitle("Sessions")
+        .brandToolbar()
         .refreshable { await load() }
         .polling(every: 10) { await load() }
+        .dateoScreen()
+    }
+
+    /// The state the web UI shows, merged from the agents' live activity.
+    private func state(of s: StoredSession) -> KindBadge {
+        let act = activity["\(s.agent)/\(s.id)"]
+        if let w = act?.waiting, ["permission", "question", "ask", "dialog"].contains(w) {
+            return KindBadge(word: "Needs you", tone: .warning, icon: .hand)
+        }
+        if s.live != nil, act?.waiting == "interrupted" { return KindBadge(word: "Interrupted", tone: .danger, icon: .unplug) }
+        if s.live != nil, act?.waiting == "idle", let n = act?.waitingOpen, n > 0 {
+            return KindBadge(word: n == 1 ? "1 open point" : "\(n) open points", tone: .warning, icon: .listChecks)
+        }
+        guard let live = s.live else { return KindBadge(word: "Ended", tone: .neutral) }
+        if s.pending == true { return KindBadge(word: "New", tone: .info) }
+        if (act?.status ?? live.status) == "busy" { return KindBadge(word: "Working", tone: .info, icon: .loaderCircle) }
+        if (act?.shells ?? 0) > 0 { return KindBadge(word: "Background", tone: .info, icon: .hourglass) }
+        return KindBadge(word: "Idle", tone: .success)
     }
 
     private func load() async {
         guard let client = model.client else { return }
         do {
-            let r = try await client.get("/api/sessions", as: SessionsResponse.self)
+            async let sessionsReq = client.get("/api/sessions", as: SessionsResponse.self)
+            async let activityReq = client.get("/api/activity", as: ActivityResponse.self)
+            let r = try await sessionsReq
             sessions = r.report?.sessions ?? []
             errors = r.report?.errors ?? [:]
             workerConnected = r.worker?.connected ?? false
+            if let a = try? await activityReq {
+                var map: [String: SessionActivity] = [:]
+                for agent in a.agents { for s in agent.sessions ?? [] { map["\(agent.agent)/\(s.sessionId ?? "")"] = s } }
+                activity = map
+            }
             error = nil
         } catch {
+            if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
             self.error = error.localizedDescription
         }
         loaded = true
@@ -94,38 +143,40 @@ struct SessionsView: View {
             let j = try await HostJobs.start(client, ["action": .string(action), "service": .string(s.agent), "session": .string(s.id)])
             job = j
             job = try await HostJobs.wait(client, j.id)
+            Haptics.success()
             await load()
         } catch {
             self.error = error.localizedDescription
+            Haptics.error()
         }
     }
 }
 
 struct StoredSessionRow: View {
     var session: StoredSession
+    var state: KindBadge
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                if session.live != nil { Badge(text: "Live", color: .green, symbol: "dot.radiowaves.left.and.right") }
-                Text(session.label).font(.subheadline.weight(.medium)).lineLimit(2)
+        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
+            HStack(spacing: Theme.space(2)) {
+                AgentChip(agent: session.agent)
+                StatusBadge(word: state.word, tone: state.tone, icon: state.icon, spinning: state.word == "Working")
+                Spacer(minLength: 0)
+                Text(Format.relative(seconds: session.lastActivity)).font(.captionText).foregroundStyle(Theme.fgSubtle)
             }
-            HStack(spacing: 8) {
-                Text(session.agent)
-                Text(Format.folder(session.cwd ?? ""))
-                if let b = session.gitBranch, !b.isEmpty { Label(b, systemImage: "arrow.triangle.branch") }
-            }
-            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            HStack(spacing: 8) {
-                if let u = session.usage {
-                    Text("\(Format.tokens(Double((u.input ?? 0) + (u.cacheWrite ?? 0)))) in · \(Format.tokens(Double(u.output ?? 0))) out")
+            Text(session.label).font(.tableMedium).foregroundStyle(Theme.fg).lineLimit(2)
+            HStack(spacing: Theme.space(2)) {
+                Text(Format.folder(session.cwd ?? "")).font(.dataSmall)
+                if let b = session.gitBranch, !b.isEmpty {
+                    HStack(spacing: 2) { IconView(.gitBranch, size: 12); Text(b).font(.dataSmall) }
                 }
-                if let p = session.prompts, p > 0 { Text("\(p) prompts") }
-                Spacer()
-                Text(Format.relative(seconds: session.lastActivity))
             }
-            .font(.caption2).foregroundStyle(.secondary)
+            .foregroundStyle(Theme.fgSubtle).lineLimit(1)
+            if let u = session.usage {
+                Text("\(Format.tokens(Double((u.input ?? 0) + (u.cacheWrite ?? 0)))) in · \(Format.tokens(Double(u.output ?? 0))) out · \(Format.tokens(Double(u.cacheRead ?? 0))) cached")
+                    .font(.captionText).foregroundStyle(Theme.fgSubtle).monospacedDigit()
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Theme.space(1))
     }
 }

@@ -1,13 +1,20 @@
 import SwiftUI
 
-/// The stack's containers: state, image freshness, config drift; check,
-/// update, restart, logs, apply (run by the host worker).
+/// The stack's containers: state, image freshness and configuration, with the
+/// operations the host worker runs (check, update, restart, logs, apply).
 struct ContainersView: View {
     @Environment(AppModel.self) private var model
     @State private var data: ContainersResponse?
     @State private var error: String?
     @State private var openJob: String?
-    @State private var confirm: (title: String, body: JSONValue)?
+    @State private var confirm: Confirm?
+
+    struct Confirm: Identifiable {
+        var id: String { title }
+        var title: String
+        var action: String
+        var body: JSONValue
+    }
 
     private var report: HostReport? { data?.report }
     private var connected: Bool { data?.worker?.connected ?? false }
@@ -15,41 +22,63 @@ struct ContainersView: View {
     var body: some View {
         List {
             if data != nil, !connected {
-                Section { Label("No host worker is connected. Run `stackctl serve` (or open stackctl) on the host.", systemImage: "bolt.horizontal.circle")
-                    .foregroundStyle(.orange).font(.callout) }
+                Banner(tone: .warning, title: "No host worker is connected.",
+                       message: "Run stackctl serve on the host (or open stackctl) to see and change the containers.")
+                    .listRowBackground(Color.clear)
             }
-            if let error { Section { Text(error).foregroundStyle(.red).font(.callout) } }
+            if let error {
+                Banner(tone: .danger, title: "The operation was not started.", message: error).listRowBackground(Color.clear)
+            }
             if let r = report {
                 Section {
-                    LabeledContent("Host", value: r.host ?? "—")
-                    if let c = r.claude {
-                        LabeledContent("Claude Code", value: [c.installed, c.latest.map { "latest \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                    LabeledContent { Text(r.host ?? "—").font(.data) } label: { Text("Host").font(.labelText) }
+                    if let c = r.cli {
+                        LabeledContent {
+                            Text([c.installed, c.latest.map { "latest \($0)" }].compactMap { $0 }.joined(separator: " · ")).font(.data)
+                        } label: { Text("Agent CLI").font(.labelText) }
                     }
-                    LabeledContent("Checked", value: r.checking == true ? "Checking…" : Format.relative(r.checkedAt))
-                    if let e = r.error, !e.isEmpty { Text(e).foregroundStyle(.red).font(.caption) }
+                    LabeledContent {
+                        Text(r.checking == true ? "Checking…" : Format.relative(r.checkedAt)).font(.tableText)
+                    } label: { Text("Checked").font(.labelText) }
+                    if let e = r.error, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
                 }
-                Section("Services") {
+                .dateoRow()
+                Section {
                     ForEach(r.services ?? []) { s in
                         ServiceRow(service: s)
                             .contextMenu { serviceMenu(s) }
                             .swipeActions {
-                                Button("Restart") { ask("Restart \(s.name)?", ["action": "restart", "service": .string(s.name)]) }.tint(.orange)
+                                Button { ask("Restart \(s.name)?", "Restart \(s.name)", ["action": "restart", "service": .string(s.name)]) } label: {
+                                    Label("Restart", lucide: .rotateCw)
+                                }
+                                .tint(Theme.warning)
                                 if s.needsUpdate || s.buildable == true {
-                                    Button("Update") { ask("Update \(s.name)?", ["action": "update", "service": .string(s.name)]) }.tint(.blue)
+                                    Button { ask("Update \(s.name)?", "Update \(s.name)", ["action": "update", "service": .string(s.name)]) } label: {
+                                        Label("Update", lucide: .refreshCw)
+                                    }
+                                    .tint(Theme.brand)
                                 }
                             }
                     }
-                }
+                } header: { SectionHeader("Services") }
+                .dateoRow()
             }
             if let jobs = data?.jobs, !jobs.isEmpty {
-                Section("Recent operations") {
+                Section {
                     ForEach(jobs, id: \.job.id) { row in
                         NavigationLink { JobLogView(jobId: row.job.id) } label: { JobStatusRow(job: row.job) }
                     }
-                }
+                } header: { SectionHeader("Recent operations") }
+                .dateoRow()
             }
         }
-        .overlay { if data == nil, error == nil { ProgressView() } }
+        .dateoList()
+        .overlay {
+            if data == nil, error == nil { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) }
+            else if data != nil, report == nil {
+                EmptyState(icon: .server, title: "No host worker yet", message: "Run stackctl serve on the host; the containers appear within seconds.")
+            }
+        }
         .navigationTitle("Containers")
         .navigationDestination(isPresented: Binding(get: { openJob != nil }, set: { if !$0 { openJob = nil } })) {
             if let openJob { JobLogView(jobId: openJob) }
@@ -57,32 +86,36 @@ struct ContainersView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button { Task { await start(["action": "check", "service": ""]) } } label: { Label("Check for updates", systemImage: "arrow.clockwise") }
-                    Button { ask("Update all services that need it?", ["action": "update_all", "service": ""]) } label: { Label("Update all", systemImage: "arrow.down.circle") }
-                    Button { ask("Apply the configuration (recreates changed services)?", ["action": "apply", "service": ""]) } label: { Label("Apply configuration", systemImage: "checkmark.seal") }
-                } label: { Image(systemName: "ellipsis.circle") }
+                    Button { Task { await start(["action": "check", "service": ""]) } } label: { Label("Check for updates", lucide: .refreshCw) }
+                    Button { ask("Update every service that needs it?", "Update all", ["action": "update_all", "service": ""]) } label: {
+                        Label("Update all", lucide: .rotateCw)
+                    }
+                    Button { ask("Apply the configuration?", "Apply configuration", ["action": "apply", "service": ""]) } label: {
+                        Label("Apply configuration", lucide: .settings2)
+                    }
+                } label: { IconView(.ellipsis, size: 20) }
                 .disabled(!connected)
+                .accessibilityLabel("Stack operations")
             }
         }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-                            titleVisibility: .visible) {
-            Button("Continue", role: .destructive) {
-                if let b = confirm?.body { Task { await start(b) } }
-            }
-        } message: {
-            Text("Sessions running in an agent that is restarted or recreated end.")
+                            titleVisibility: .visible, presenting: confirm) { c in
+            Button(c.action, role: .destructive) { Task { await start(c.body) } }
+        } message: { _ in
+            Text("Sessions running in a recreated or restarted agent container end. Requests waiting in it go away.")
         }
         .refreshable { await load() }
         .polling(every: 5) { await load() }
+        .dateoScreen()
     }
 
     @ViewBuilder private func serviceMenu(_ s: Service) -> some View {
-        Button { Task { await start(["action": "logs", "service": .string(s.name)]) } } label: { Label("Logs", systemImage: "doc.text") }
-        Button { ask("Restart \(s.name)?", ["action": "restart", "service": .string(s.name)]) } label: { Label("Restart", systemImage: "restart") }
-        Button { ask("Update \(s.name)?", ["action": "update", "service": .string(s.name)]) } label: { Label("Update", systemImage: "arrow.down.circle") }
+        Button { Task { await start(["action": "logs", "service": .string(s.name)]) } } label: { Label("Show logs", lucide: .fileText) }
+        Button { ask("Restart \(s.name)?", "Restart \(s.name)", ["action": "restart", "service": .string(s.name)]) } label: { Label("Restart", lucide: .rotateCw) }
+        Button { ask("Update \(s.name)?", "Update \(s.name)", ["action": "update", "service": .string(s.name)]) } label: { Label("Update", lucide: .refreshCw) }
     }
 
-    private func ask(_ title: String, _ body: JSONValue) { confirm = (title, body) }
+    private func ask(_ title: String, _ action: String, _ body: JSONValue) { confirm = Confirm(title: title, action: action, body: body) }
 
     private func load() async {
         guard let client = model.client else { return }
@@ -90,6 +123,7 @@ struct ContainersView: View {
             data = try await client.get("/api/containers", as: ContainersResponse.self)
             error = nil
         } catch {
+            if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
             self.error = error.localizedDescription
         }
     }
@@ -111,37 +145,39 @@ struct ServiceRow: View {
     var service: Service
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Image(systemName: service.agent == true ? "person.crop.square" : "shippingbox")
-                Text(service.name).font(.subheadline.weight(.medium))
-                Spacer()
+        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
+            HStack(spacing: Theme.space(2)) {
+                if service.agent == true { AgentChip(agent: service.name) } else {
+                    IconView(.container, size: 16).foregroundStyle(Theme.fgMuted)
+                    Text(service.name).font(.tableMedium).foregroundStyle(Theme.fg)
+                }
+                Spacer(minLength: 0)
                 badge(service.state)
             }
-            HStack(spacing: 6) {
+            FlowLayout(spacing: Theme.space(1) + 2) {
                 badge(service.imageState)
                 if service.config?.word != "—" { badge(service.config) }
-                if service.orphan == true { Badge(text: "Not in compose", color: .gray) }
+                if service.orphan == true { StatusBadge(word: "Not in compose", tone: .neutral) }
             }
-            if let s = service.status, !s.isEmpty { Text(s).font(.caption2).foregroundStyle(.secondary) }
-            ForEach(service.notes ?? [], id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
-            if let e = service.checkError, !e.isEmpty { Text(e).font(.caption2).foregroundStyle(.red) }
+            if let s = service.status, !s.isEmpty { Text(s).font(.captionText).foregroundStyle(Theme.fgSubtle) }
+            ForEach(service.notes ?? [], id: \.self) { Text($0).font(.captionText).foregroundStyle(Theme.fgMuted) }
+            if let e = service.checkError, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Theme.space(1))
     }
 
-    @ViewBuilder private func badge(_ b: StatusBadge?) -> some View {
+    @ViewBuilder private func badge(_ b: HostBadge?) -> some View {
         if let b, let w = b.word, !w.isEmpty {
-            Badge(text: [b.icon, w].compactMap { $0 }.joined(separator: " "), color: Self.color(b.tone))
+            StatusBadge(word: w, tone: Self.tone(b.tone))
         }
     }
 
-    static func color(_ tone: String?) -> Color {
-        switch tone {
-        case "ok": return .green
-        case "warn": return .orange
-        case "err": return .red
-        default: return .gray
+    static func tone(_ t: String?) -> Tone {
+        switch t {
+        case "ok": return .success
+        case "warn": return .warning
+        case "err": return .danger
+        default: return .neutral
         }
     }
 }

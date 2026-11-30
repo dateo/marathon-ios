@@ -1,31 +1,35 @@
 import SwiftUI
 
-/// Everything the agents wait for, newest first. Requests that block an agent
-/// (permissions, questions) come before finished turns.
+/// Everything the agents wait for, newest first: what needs you, then finished turns.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let blocking = model.items.filter(\.isBlocking)
-        let other = model.items.filter { !$0.isBlocking }
+        let needs = model.items.filter(\.needsYou)
+        let finished = model.items.filter { !$0.needsYou }
 
         List {
             if let err = model.inboxError {
-                Section { Label(err, systemImage: "wifi.exclamationmark").foregroundStyle(.red).font(.callout) }
+                Banner(tone: .danger, title: "The stack does not answer.", message: err)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowBackground(Color.clear)
             }
-            if !blocking.isEmpty {
-                Section("Needs an answer") { ForEach(blocking) { row($0) } }
+            if !needs.isEmpty {
+                Section { ForEach(needs) { row($0) } } header: { SectionHeader("Needs you") }
+                    .dateoRow()
             }
-            if !other.isEmpty {
-                Section("Finished and other") { ForEach(other) { row($0) } }
+            if !finished.isEmpty {
+                Section { ForEach(finished) { row($0) } } header: { SectionHeader("Finished turns") }
+                    .dateoRow()
             }
         }
+        .dateoList()
         .overlay {
             if model.inboxLoaded, model.items.isEmpty {
-                Notice(title: "Nothing waiting", message: "When an agent asks for something, it shows up here and on your lock screen.",
-                       symbol: "checkmark.circle")
+                EmptyState(icon: .inbox, title: "No waiting requests",
+                           message: "When an agent needs a decision or an answer, it appears here and on your lock screen.")
             } else if !model.inboxLoaded, model.inboxError == nil {
-                ProgressView()
+                IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
             }
         }
         .refreshable { await model.refreshInbox() }
@@ -33,20 +37,25 @@ struct InboxView: View {
         .navigationDestination(for: String.self) { id in InboxItemView(itemId: id) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { NewSessionView() } label: { Image(systemName: "plus") }
+                NavigationLink { NewSessionView() } label: { IconView(.plus, size: 20) }
                     .accessibilityLabel("New session")
             }
         }
+        .brandToolbar()
+        .dateoScreen()
     }
 
     private func row(_ it: InboxItem) -> some View {
         NavigationLink(value: it.id) { InboxRow(item: it) }
             .swipeActions(edge: .trailing) {
                 if it.kind == "permission" {
-                    Button("Allow") { quick(it, "permission.allow", "allow", [:]) }.tint(.green)
-                    Button("Deny", role: .destructive) { quick(it, "permission.deny", "deny", ["reason": ""]) }
+                    Button { quick(it, "permission.allow", "allow", [:]) } label: { Label("Allow", lucide: .check) }
+                        .tint(Theme.success)
+                    Button(role: .destructive) { quick(it, "permission.deny", "deny", ["reason": ""]) } label: { Label("Deny", lucide: .x) }
+                        .tint(Theme.danger)
                 } else if it.kind == "idle" || it.kind == "interrupted" {
-                    Button("Dismiss") { quick(it, "\(it.kind).dismiss", "dismiss", [:]) }.tint(.gray)
+                    Button { quick(it, "\(it.kind).dismiss", "dismiss", [:]) } label: { Label("Dismiss", lucide: .x) }
+                        .tint(Theme.fgSubtle)
                 }
             }
     }
@@ -68,41 +77,28 @@ struct InboxRow: View {
     var item: InboxItem
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: item.symbol)
-                .font(.title3)
-                .foregroundStyle(color)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(item.agent).font(.headline)
-                    Badge(text: item.kindLabel, color: color)
-                    Spacer()
-                    Text(Format.relative(item.created)).font(.caption).foregroundStyle(.secondary)
-                }
-                Text(item.summary).font(.subheadline).lineLimit(3)
-                HStack(spacing: 6) {
-                    Text(item.folder).font(.caption).foregroundStyle(.secondary)
-                    if item.status == "sending" { Badge(text: "Sending", color: .blue) }
-                    if item.status == "failed" { Badge(text: "Failed", color: .red) }
-                    if item.urgency == "high" { Badge(text: "Urgent", color: .red) }
-                }
+        let b = item.badge
+        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
+            HStack(spacing: Theme.space(2)) {
+                AgentChip(agent: item.agent)
+                StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
+                if item.urgency == "high" { StatusBadge(word: "Urgent", tone: .danger) }
+                Spacer(minLength: 0)
+                Text(Format.relative(item.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                    .accessibilityLabel(Format.absolute(item.created))
+            }
+            Text(item.summary).font(.tableText).foregroundStyle(Theme.fg).lineLimit(3)
+            HStack(spacing: Theme.space(2)) {
+                Text(item.folder).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1)
+                if item.status == "sending" { StatusBadge(word: "Sending…", tone: .info, icon: .loaderCircle, spinning: true) }
+                if item.status == "failed" { StatusBadge(word: "Not delivered", tone: .danger, icon: .circleX) }
             }
         }
-        .padding(.vertical, 2)
-    }
-
-    private var color: Color {
-        switch item.kind {
-        case "permission": return .orange
-        case "question", "ask", "dialog": return .purple
-        case "interrupted": return .red
-        default: return (item.background ?? 0) > 0 ? .blue : .green
-        }
+        .padding(.vertical, Theme.space(1))
     }
 }
 
-/// One request with its A2UI surface to answer it.
+/// One request: its facts, then its A2UI surface to answer it.
 struct InboxItemView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -114,10 +110,7 @@ struct InboxItemView: View {
         Group {
             if let item = model.item(itemId) {
                 VStack(spacing: 0) {
-                    if item.status == "failed", let e = item.error {
-                        Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
-                            .padding(.horizontal).padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    header(item)
                     if let surface {
                         A2UISurfaceView(surface: surface) { button, context in
                             try await model.act(on: itemId, button: button, context: context)
@@ -126,24 +119,47 @@ struct InboxItemView: View {
                         .id(shownId)
                     }
                 }
-                .navigationTitle(item.agent)
-                .navigationBarTitleDisplayMode(.inline)
+                .background(Theme.bgPage)
                 .toolbar {
                     if !item.sessionId.isEmpty {
                         ToolbarItem(placement: .topBarTrailing) {
                             NavigationLink { ChatView(agent: item.agent, session: item.sessionId, title: item.agent) } label: {
-                                Image(systemName: "bubble.left.and.text.bubble.right")
+                                IconView(.messagesSquare, size: 20)
                             }
-                            .accessibilityLabel("Conversation")
+                            .accessibilityLabel("Open the conversation")
                         }
                     }
                 }
                 .onAppear { load(item) }
             } else {
-                Notice(title: "Answered", message: "This request is no longer waiting: it was answered here, in another window or in the terminal.",
-                       symbol: "checkmark.circle")
+                EmptyState(icon: .circleCheck, title: "Answered",
+                           message: "This request no longer waits: it was answered here, on the web or in the terminal.")
+                    .frame(maxHeight: .infinity)
+                    .background(Theme.bgPage)
             }
         }
+        .navigationTitle(model.item(itemId)?.agent ?? "Request")
+        .navigationBarTitleDisplayMode(.inline)
+        .dateoScreen()
+    }
+
+    private func header(_ item: InboxItem) -> some View {
+        let b = item.badge
+        return VStack(alignment: .leading, spacing: Theme.space(2)) {
+            HStack(spacing: Theme.space(2)) {
+                AgentChip(agent: item.agent)
+                StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
+                Spacer(minLength: 0)
+                Text(Format.relative(item.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+            }
+            Text(item.cwd).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1).truncationMode(.middle)
+            if item.status == "failed", let e = item.error {
+                Banner(tone: .danger, title: "Not delivered.", message: e)
+            }
+        }
+        .padding(Theme.space(4))
+        .background(Theme.bgSurface)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
     }
 
     /// Builds the surface once per item, so typing is not lost when the inbox refreshes.

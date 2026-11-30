@@ -1,17 +1,28 @@
 import Foundation
 
-/// Where the broker is and how to sign in: the web UI address (for example
-/// `http://10.8.0.2:8791`) and `BROKER_TOKEN`, sent as a Bearer token.
+/// Where the broker is and how the app signs in: the stack's inbox token
+/// (`BROKER_TOKEN`) or an SSO session the broker issued to the app. Either is
+/// sent as a Bearer token.
 struct BrokerConfig: Codable, Equatable, Sendable {
+    enum Method: String, Codable, Sendable { case token, sso }
+
     var baseURL: URL
     var token: String
+    var method: Method? = .token
+    /// Who signed in through SSO, and until when the session lasts.
+    var user: String? = nil
+    var expires: Date? = nil
+
+    var isSSO: Bool { method == .sso }
 
     /// Reads the sign-in link stackctl shows (`W`): `http://host:8791/#token=…`,
-    /// or a plain address when the token is entered separately.
+    /// or a plain address. The token is empty when the link has none.
     static func parse(link: String, token: String = "") -> BrokerConfig? {
         var s = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty { return nil }
         if !s.contains("://") { s = "http://" + s }
-        guard var c = URLComponents(string: s), let host = c.host, !host.isEmpty else { return nil }
+        guard var c = URLComponents(string: s), let host = c.host, !host.isEmpty,
+              c.scheme == "http" || c.scheme == "https" else { return nil }
         var tok = token.trimmingCharacters(in: .whitespacesAndNewlines)
         if let frag = c.fragment {
             for part in frag.split(separator: "&") where part.hasPrefix("token=") {
@@ -21,9 +32,20 @@ struct BrokerConfig: Codable, Equatable, Sendable {
         c.fragment = nil
         c.query = nil
         c.path = ""
-        guard let url = c.url, !tok.isEmpty else { return nil }
-        return BrokerConfig(baseURL: url, token: tok)
+        guard let url = c.url else { return nil }
+        return BrokerConfig(baseURL: url, token: tok, method: .token)
     }
+}
+
+/// `GET /api/node`: which stack this is and how it lets you sign in. Public.
+struct NodeInfo: Decodable, Sendable {
+    var node: String?
+    var address: String?
+    var sso: Bool?
+    var tokenSignIn: Bool?
+    var ssoApp: Bool?
+
+    var name: String { (node?.isEmpty == false ? node : address) ?? "the stack" }
 }
 
 enum BrokerError: LocalizedError, Equatable {
@@ -32,10 +54,10 @@ enum BrokerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .http(401, _): return "The broker refused the token. Scan the sign-in QR code from stackctl again."
-        case .http(403, let m) where m.isEmpty: return "This device may not use the stack inbox: add its address to BROKER_ALLOW."
+        case .http(401, _): return "Your sign-in is no longer valid. Sign in again; nothing you sent was lost."
+        case .http(403, let m) where m.isEmpty: return "This phone may not use the stack inbox. Add its address to BROKER_ALLOW on the stack."
         case .http(let code, let m): return m.isEmpty ? "The broker answered \(code)." : m
-        case .badResponse: return "The broker sent an answer the app does not understand."
+        case .badResponse: return "The stack sent an answer this app does not understand. Update the app or the stack, then try again."
         }
     }
 
@@ -123,6 +145,12 @@ struct BrokerClient: Sendable {
     }
 
     // MARK: Endpoints
+
+    /// Which stack this is and how it lets you sign in (no sign-in needed).
+    static func node(at baseURL: URL) async throws -> NodeInfo {
+        let probe = BrokerClient(config: BrokerConfig(baseURL: baseURL, token: ""))
+        return try await probe.get("/api/node")
+    }
 
     func inbox(since: Int64 = 0, wait: Int = 0) async throws -> InboxResponse {
         var q: [String: String] = [:]

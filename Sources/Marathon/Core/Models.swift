@@ -49,7 +49,7 @@ struct SessionActivity: Decodable, Identifiable, Hashable, Sendable {
     var label: String {
         if let t = title, !t.isEmpty { return t }
         if let p = prompt, !p.isEmpty { return p }
-        return new == true ? "New Claude session" : "Claude session"
+        return new == true ? "New session" : "Session"
     }
 
     enum State: String { case waiting, working, background, new, idle, sleeping }
@@ -134,7 +134,7 @@ struct StoredSession: Decodable, Identifiable, Hashable, Sendable {
 
     var key: String { id.isEmpty ? "\(agent)/pid\(live?.pid ?? 0)" : "\(agent)/\(id)" }
     var label: String {
-        if pending == true { return "New Claude session…" }
+        if pending == true { return "New session (no prompt yet)" }
         if let t = title, !t.isEmpty { return t }
         return firstPrompt ?? "Session"
     }
@@ -151,16 +151,22 @@ struct ContainersResponse: Decodable, Sendable {
 }
 
 struct HostReport: Decodable, Sendable {
-    struct Claude: Decodable, Sendable { var installed: String?; var latest: String?; var configured: String? }
+    /// The agents' command-line tool: installed, latest and configured version.
+    struct AgentCLI: Decodable, Sendable { var installed: String?; var latest: String?; var configured: String? }
     var host: String?
     var error: String?
     var checking: Bool?
     var checkedAt: Date?
-    var claude: Claude?
+    var cli: AgentCLI?
     var services: [Service]?
+
+    enum CodingKeys: String, CodingKey {
+        case host, error, checking, checkedAt, services
+        case cli = "claude"
+    }
 }
 
-struct StatusBadge: Decodable, Hashable, Sendable {
+struct HostBadge: Decodable, Hashable, Sendable {
     var tone: String? // ok | warn | err | dim
     var icon: String?
     var word: String?
@@ -174,9 +180,9 @@ struct Service: Decodable, Identifiable, Hashable, Sendable {
     var orphan: Bool?
     var running: Bool?
     var status: String?
-    var state: StatusBadge?
-    var imageState: StatusBadge?
-    var config: StatusBadge?
+    var state: HostBadge?
+    var imageState: HostBadge?
+    var config: HostBadge?
     var notes: [String]?
     var checkError: String?
 
