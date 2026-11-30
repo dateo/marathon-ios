@@ -106,11 +106,11 @@ PY
 
 # xtool on Linux writes neither the SDK version nor the build keys Xcode adds,
 # and no icon catalog; App Store Connect refuses the build without them. The
-# catalog comes from the ci workflow (artifact app-icon-catalog).
+# catalog is Release/app-icon-catalog, compiled by the ci workflow.
 sdk_bundle=${XTOOL_SDK:-$(xtool sdk status 2>/dev/null | sed -n 's/^ *Path: //p')}
 [[ -n "$sdk_bundle" && -d "$sdk_bundle" ]] ||
 	{ echo "release: cannot find xtool's SDK (xtool sdk status); set XTOOL_SDK to its path" >&2; exit 1; }
-python3 -I Scripts/appstore-prepare.py "$app" "$sdk_bundle" "${ICON_CATALOG:-$HOME/.config/marathon/release/app-icon-catalog}"
+python3 -I Scripts/appstore-prepare.py "$app" "$sdk_bundle" "${ICON_CATALOG:-Release/app-icon-catalog}"
 
 echo "release: signing for the App Store (team ${team})"
 # rcodesign cannot read the AES-encrypted .p12 that OpenSSL 3 writes by

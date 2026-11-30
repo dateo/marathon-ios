@@ -64,6 +64,14 @@ jobs:
       - name: Scripts
         run: make check
 
+      # The compiled icon catalog in Release/ must be made from the current
+      # Resources/AppIcon.png (docs/developer/release.md, When the app icon changes).
+      - name: Icon catalog matches the app icon
+        run: |
+          test -s Release/app-icon-catalog/Assets.car
+          sha256sum -c Release/app-icon-catalog/source.sha256 ||
+            { echo "Resources/AppIcon.png changed: replace Release/app-icon-catalog with this run's artifact app-icon-catalog"; exit 1; }
+
   # The app itself: the Swift package built for iOS (no signing; xtool signs
   # and installs on a developer's machine).
   ios:

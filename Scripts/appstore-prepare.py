@@ -8,7 +8,7 @@ checks what Xcode would have written (docs/developer/release.md):
    DTXcode, …), read from the Xcode SDK xtool was set up with;
 3. the app icon catalog (Assets.car) with its Info.plist keys; only Xcode's
    actool can compile it, so the ci workflow makes it from AppIcon.png on
-   GitHub's macOS runner (artifact app-icon-catalog).
+   GitHub's macOS runner and it is kept in Release/app-icon-catalog.
 
     python3 -I Scripts/appstore-prepare.py <Marathon.app> <xtool SDK bundle> <icon catalog folder>
 
@@ -169,8 +169,8 @@ def icons(app, info, catalog):
     car = os.path.join(catalog, "Assets.car")
     partial = os.path.join(catalog, "partial.plist")
     if not (os.path.isfile(car) and os.path.isfile(partial)):
-        fail(f"no icon catalog in {catalog}: download the artifact app-icon-catalog from the latest "
-             "ci run on main (docs/developer/release.md, Before you start) and unzip it there")
+        fail(f"no icon catalog in {catalog}: see docs/developer/release.md, "
+             "When the app icon changes")
     for name in os.listdir(catalog):
         if name == "Assets.car" or name.endswith(".png"):
             shutil.copyfile(os.path.join(catalog, name), os.path.join(app, name))
