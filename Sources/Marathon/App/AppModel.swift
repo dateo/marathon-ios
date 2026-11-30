@@ -55,13 +55,13 @@ final class AppModel {
         let probe = BrokerClient(config: c)
         _ = try await probe.data("GET", "/api/session")
         Keychain.save(c)
-        lastAddress = c.baseURL.absoluteString
+        if !c.isDemo { lastAddress = c.baseURL.absoluteString }
         signInReason = nil
         use(c)
         items = []
         inboxVersion = 0
         inboxLoaded = false
-        await push.enable()
+        if !c.isDemo { await push.enable() }
     }
 
     /// The broker no longer accepts the token or session: back to sign-in,
@@ -80,7 +80,8 @@ final class AppModel {
     }
 
     func signOut() async {
-        await push.unregister()
+        if config?.isDemo != true { await push.unregister() }
+        await DemoStack.shared.reset()
         Keychain.delete()
         config = nil
         client = nil

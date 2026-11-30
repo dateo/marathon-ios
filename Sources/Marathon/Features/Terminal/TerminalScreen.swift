@@ -151,6 +151,7 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
 
     private func connect() {
         guard socket == nil, let client else { return }
+        if client.config.isDemo { demoOpen(); return }
         var c = URLComponents(url: client.config.baseURL, resolvingAgainstBaseURL: false)!
         c.scheme = c.scheme == "https" ? "wss" : "ws"
         c.path = "/api/term"
@@ -215,14 +216,58 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
     }
 
     func close() {
+        if demo { demo = false; state = .closed("Detached. This was the demo terminal."); return }
         guard let s = socket else { return }
         socket = nil
         s.cancel(with: .normalClosure, reason: "detached".data(using: .utf8))
         state = .closed("Detached. tmux keeps running in the agent.")
     }
 
+    // MARK: Demo
+
+    @ObservationIgnored private var demo = false
+    @ObservationIgnored private var demoLine: [UInt8] = []
+
+    /// The demo has no tmux: a sample screen, and typing is echoed.
+    private func demoOpen() {
+        demo = true
+        state = .open
+        let green = "\u{1b}[32m", blue = "\u{1b}[34m", dim = "\u{1b}[2m", reset = "\u{1b}[0m"
+        let screen = [
+            "\u{1b}[2J\u{1b}[H\(dim)marathon demo · \(agent)\(pane.map { " · pane \($0)" } ?? "")\(reset)",
+            "",
+            "\(blue)●\(reset) The checkout page and the cart summary are in place.",
+            "  \(green)✓\(reset) Read src/cart/summary.tsx",
+            "  \(green)✓\(reset) Edited src/pages/checkout.tsx (+86)",
+            "",
+            "\(dim)On your stack this is the agent's tmux. Here typing is only echoed.\(reset)",
+            "",
+            "> ",
+        ].joined(separator: "\r\n")
+        view?.feed(text: screen)
+        view?.becomeFirstResponder()
+    }
+
+    private func demoType(_ bytes: [UInt8]) {
+        for b in bytes {
+            switch b {
+            case 13, 10:
+                demoLine = []
+                view?.feed(text: "\r\n\u{1b}[2m(demo: nothing runs)\u{1b}[0m\r\n> ")
+            case 127, 8:
+                if !demoLine.isEmpty { demoLine.removeLast(); view?.feed(text: "\u{8} \u{8}") }
+            case 32...126:
+                demoLine.append(b)
+                view?.feed(byteArray: [b][...])
+            default:
+                break
+            }
+        }
+    }
+
     /// Bytes from the keyboard or the key bar to tmux.
     func send(_ bytes: [UInt8]) {
+        if demo { demoType(bytes); return }
         guard let socket, state == .open else { return }
         socket.send(.data(Data(bytes))) { _ in }
     }

@@ -137,9 +137,10 @@ struct UsageView: View {
         switch key {
         case "five_hour": return "5 hours"
         case "seven_day": return "7 days"
-        case "seven_day_opus": return "7 days, Opus"
-        case "seven_day_sonnet": return "7 days, Sonnet"
-        default: return key.replacingOccurrences(of: "_", with: " ").capitalized
+        default:
+            // Per-model limits (seven_day_<model>): the model's name as the stack reports it.
+            if key.hasPrefix("seven_day_") { return "7 days, " + key.dropFirst("seven_day_".count).capitalized }
+            return key.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
 

@@ -78,6 +78,9 @@ Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 
 ### Sign in your way
 
+- **Try it first.** **Try the demo** on the sign-in screen opens every page with sample data on
+  the phone, no stack needed.
+
 - **Single sign-on first.** When the stack has OIDC set up, **Sign in with SSO** opens your
   provider in the system sign-in sheet; the stack hands the app a one-time code that only this
   app can redeem (PKCE). The address is kept, so a later sign-in is one tap.
