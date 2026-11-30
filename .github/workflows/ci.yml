@@ -52,7 +52,7 @@ jobs:
       # no build output (.build/, xtool/, an .ipa) and no Mach-O, ELF or PE files.
       - name: No build output in Git
         run: |
-          if git ls-files -- .build xtool '*.ipa' '*.app' | grep -q .; then echo "build output is in Git; remove it"; exit 1; fi
+          if git ls-files -- .build xtool '*.ipa' '*.app' '*.pyc' | grep -q .; then echo "build output is in Git; remove it"; exit 1; fi
           bad=0
           while IFS= read -r f; do
             case "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" in
