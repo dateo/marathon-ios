@@ -33,6 +33,11 @@ the privacy policy the listing links to is [docs/privacy-policy.md](../privacy-p
 - The app builds on this machine: xtool and a Swift 6 toolchain on the `PATH`
   ([Install the app with xtool](../how-to/install-the-app-with-xtool.md)). With swiftly, load its
   environment in every new terminal: `. ~/.local/share/swiftly/env.sh`.
+- xtool set up with the SDK of **Xcode 26 or later**: App Store Connect accepts only builds made
+  with the current iOS SDK ([Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)).
+  `xtool sdk status` shows the installed SDK. An older one: download the Xcode 26 `.xip` from
+  [Apple's downloads](https://developer.apple.com/download/all/?q=xcode) (no Mac needed) and run
+  `xtool sdk install ~/Downloads/Xcode_26*.xip`.
 - `openssl`, `python3`, `zip` and `unzip` (on Ubuntu all present or `sudo apt install zip unzip`).
 
 Three things are easy to mix up. Only the middle one signs the app:
@@ -189,8 +194,14 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    Scripts/release-appstore.sh --no-upload
    ```
 
-   It prints `release: profile read`, builds, signs and ends with
+   It prints `release: profile read`, builds, adds what Xcode would add (a line like
+   `release: iOS 26.1 SDK (…), Xcode 2610 (…)`), signs and ends with
    `release: xtool/Marathon-<version>-<build>.ipa`.
+
+   xtool builds on Linux without Xcode's last steps, so `Scripts/appstore-prepare.py` adds them
+   from xtool's Xcode SDK: the SDK version in the binary, the `DT…` build keys in `Info.plist` and
+   the icon sizes (120, 180, 152, 167 px) made from `AppIcon.png`. There is no icon catalog
+   (`Assets.car`); only Xcode's `actool` on a Mac can make one.
 
 4. **Upload:** the same command without `--no-upload`, plus the API key's IDs:
 
@@ -259,6 +270,11 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 | `upload: … answered 401` | Wrong Key ID or Issuer ID, or the APNs key instead of the App Store Connect API key | Check both IDs on the API keys page and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
 | `upload: … answered 403` | The API key's role cannot upload | Create a key with the **App Manager** (or Admin) role |
 | `App Store Connect has no app com.dateo.marathon` | The app record is missing | Before you start, step 1 |
+| `upload: error: 90725 SDK version issue` or `90534` | The build was made without the current SDK, or before `appstore-prepare.py` existed | `xtool sdk status`; install the Xcode 26 SDK (Before you start), `git pull`, run the script again |
+| `upload: error: 90507 Missing Info.plist value … DTPlatformName` | Same: a build from before `appstore-prepare.py` | `git pull`, run the script again |
+| `release: xtool's SDK is iOS 18…` | xtool was set up with an older Xcode | Install the Xcode 26 SDK (Before you start) |
+| `release: cannot read the Xcode version from the SDK` | The SDK does not say which Xcode it came from | Set `XCODE_VERSION` (26.1 → `2610`) and `XCODE_BUILD` (the build in brackets on [Apple's releases](https://developer.apple.com/news/releases/), e.g. `17B55`) for the Xcode the `.xip` was |
+| `upload: error:` about the app icon or the icon catalog (`CFBundleIconName`, `Assets.car`) | App Store Connect wants an icon catalog, which only Xcode on a Mac can make | Build the app unsigned on GitHub's macOS runner and sign it here; ask for that change |
 | `upload: FAILED` with a code about the version or build | The build number was used before | Raise `CFBundleVersion`, build again |
 | After revoking certificates, `xtool dev` cannot install | xtool's own development certificate was revoked too | Run `xtool dev` again; if it still fails, sign in again with `xtool auth` so xtool sets up a new development certificate |
 

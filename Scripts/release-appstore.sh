@@ -5,6 +5,8 @@
 #   1. xtool builds the release IPA, unsigned;
 #   2. the App Store provisioning profile is embedded and the store
 #      entitlements (Release/AppStore.entitlements, APNs production) filled in;
+#      Scripts/appstore-prepare.py adds what Xcode would (the iOS SDK version,
+#      the DT* build keys, the icon sizes), read from xtool's Xcode SDK;
 #   3. rcodesign signs it with the Apple Distribution certificate;
 #   4. Scripts/upload-appstore.py uploads it through the App Store Connect
 #      API with an App Store Connect API key (no Transporter needed).
@@ -100,6 +102,13 @@ if info.get("CFBundleIdentifier") != "com.dateo.marathon":
     info["CFBundleIdentifier"] = "com.dateo.marathon"
     plistlib.dump(info, open(path, "wb"))
 PY
+
+# xtool on Linux writes neither the SDK version nor the build keys Xcode adds,
+# and no icon set; App Store Connect refuses the build without them.
+sdk_bundle=${XTOOL_SDK:-$(xtool sdk status 2>/dev/null | sed -n 's/^ *Path: //p')}
+[[ -n "$sdk_bundle" && -d "$sdk_bundle" ]] ||
+	{ echo "release: cannot find xtool's SDK (xtool sdk status); set XTOOL_SDK to its path" >&2; exit 1; }
+python3 -I Scripts/appstore-prepare.py "$app" "$sdk_bundle"
 
 echo "release: signing for the App Store (team ${team})"
 # rcodesign cannot read the AES-encrypted .p12 that OpenSSL 3 writes by
