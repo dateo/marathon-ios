@@ -53,6 +53,25 @@ def read_plist(path):
         return {}
 
 
+def xcode_plists(bundle):
+    """Xcode.app/Contents/Info.plist and version.plist, which xtool's SDK
+    (flavor "normal") keeps beside the developer files."""
+    for root, dirs, files in os.walk(bundle):
+        if root.endswith(os.path.join("Xcode.app", "Contents")) and "version.plist" in files:
+            return read_plist(os.path.join(root, "Info.plist")), read_plist(os.path.join(root, "version.plist"))
+        if os.path.basename(root) in ("Developer", "Platforms", "Toolchains"):
+            dirs[:] = []  # the SDK files themselves hold no Xcode.app
+    return {}, {}
+
+
+def dt_xcode(short):
+    """Xcode's version as DTXcode writes it: 26.1 → 2610, 26.0.1 → 2601."""
+    if not short:
+        return None
+    p = [int(x) for x in short.split(".")] + [0, 0]
+    return f"{p[0]}{p[1]}{p[2]}"
+
+
 def build_keys(bundle):
     plat, sdk = find_sdk(bundle)
     settings = {}
@@ -64,8 +83,16 @@ def build_keys(bundle):
     version = settings.get("Version") or re.search(r"(\d+\.\d+)\.sdk$", sdk).group(1)
     sdk_build = read_plist(os.path.join(sdk, "System/Library/CoreServices/SystemVersion.plist")).get("ProductBuildVersion")
     platform = read_plist(os.path.join(plat, "Info.plist"))
-    xcode = os.environ.get("XCODE_VERSION") or platform.get("DTXcode")
-    xcode_build = os.environ.get("XCODE_BUILD") or platform.get("DTXcodeBuild")
+    xc_info, xc_version = xcode_plists(bundle)
+    # version.plist names this Xcode; its Info.plist's DTXcode names the Xcode that built it.
+    xcode = (os.environ.get("XCODE_VERSION")
+             or dt_xcode(xc_version.get("CFBundleShortVersionString") or xc_info.get("CFBundleShortVersionString"))
+             or platform.get("DTXcode"))
+    xcode_build = (os.environ.get("XCODE_BUILD") or xc_version.get("ProductBuildVersion")
+                   or xc_info.get("DTXcodeBuild") or platform.get("DTXcodeBuild"))
+    if xcode_build and xcode_build[-1].islower():
+        print(f"release: warning: Xcode build {xcode_build} is a beta; App Store Connect accepts only "
+              "release (or release candidate) builds for review", file=sys.stderr)
     if int(version.split(".")[0]) < MIN_SDK:
         fail(f"xtool's SDK is iOS {version}; App Store Connect needs iOS {MIN_SDK} or later. "
              f"Download Xcode {MIN_SDK} (.xip) from https://developer.apple.com/download/all/ and run "
