@@ -17,6 +17,8 @@ struct SignInView: View {
     @State private var busy: String?
     @State private var error: String?
     @State private var scanning = false
+    /// The scan was started by Sign in with SSO.
+    @State private var scanForSSO = false
     @FocusState private var focus: Field?
 
     enum Field { case address, token }
@@ -63,7 +65,9 @@ struct SignInView: View {
                 Task {
                     // Let the camera sheet close before the sign-in sheet opens.
                     try? await Task.sleep(for: .milliseconds(600))
-                    await connect(link: code)
+                    let sso = scanForSSO
+                    scanForSSO = false
+                    await connect(link: code, wantsSSO: sso)
                 }
             }
             .ignoresSafeArea()
@@ -84,8 +88,20 @@ struct SignInView: View {
 
     /// Step 1: which stack.
     @ViewBuilder private var stackStep: some View {
-        Button { scanning = true } label: { ButtonLabel("Scan sign-in code", icon: .qrCode) }
+        // Single sign-on first (LoginPage). Without an address yet, it scans
+        // stackctl's code for one, then goes on to the provider.
+        Button {
+            if BrokerConfig.parse(link: address) != nil {
+                Task { await connect(link: address, wantsSSO: true) }
+            } else {
+                scanForSSO = true
+                scanning = true
+            }
+        } label: { ButtonLabel("Sign in with SSO", icon: .logIn, busy: busy == "connect" || busy == "sso") }
             .buttonStyle(.primary)
+            .disabled(busy != nil)
+        Button { scanning = true } label: { ButtonLabel("Scan sign-in code", icon: .qrCode) }
+            .buttonStyle(.standard)
         Button {
             if let s = UIPasteboard.general.string { address = s; Task { await connect(link: s) } }
         } label: { ButtonLabel("Paste sign-in link", icon: .clipboardPaste) }
@@ -181,7 +197,7 @@ struct SignInView: View {
     /// Finds the stack behind a link or address and goes on with the way it
     /// signs in: a link's token when the stack allows it, otherwise single
     /// sign-on right away (`startSSO`), so an SSO-only stack needs one tap.
-    private func connect(link: String, startSSO: Bool = true) async {
+    private func connect(link: String, startSSO: Bool = true, wantsSSO: Bool = false) async {
         guard let c = BrokerConfig.parse(link: link) else {
             error = "This is not a stack address. Enter it like http://10.8.0.2:8791, or scan the code stackctl shows."
             return
@@ -201,7 +217,14 @@ struct SignInView: View {
         baseURL = c.baseURL
         node = n
         let ssoReady = n.sso == true && n.ssoApp == true
-        if !c.token.isEmpty, n.tokenSignIn != false {
+        if wantsSSO, ssoReady {
+            await signInSSO()
+        } else if wantsSSO, n.sso != true {
+            error = n.tokenSignIn == false
+                ? "This stack offers no sign-in the app can use. Ask its owner to set up single sign-on."
+                : "This stack has no single sign-on. Sign in with its inbox token below."
+            if n.tokenSignIn != false { token = c.token; focus = .token }
+        } else if !c.token.isEmpty, n.tokenSignIn != false {
             token = c.token
             await signInToken()
         } else if ssoReady, startSSO {
