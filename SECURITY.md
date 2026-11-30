@@ -26,4 +26,5 @@ a VPN without an access list (`BROKER_ALLOW`) are out of scope too;
 
 ## Supported versions
 
-Until the first tagged release, only the `main` branch receives fixes.
+The latest release (1.0.x) and the `main` branch receive fixes. Update the app to the latest
+version before reporting.

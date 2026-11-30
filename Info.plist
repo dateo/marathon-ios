@@ -4,6 +4,16 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>marathon</string>
+	<!-- The version people see (Settings, App Store) and the build number
+	     App Store Connect needs to grow with every upload. -->
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<!-- Only the encryption built into iOS (HTTPS, the keychain): exempt from
+	     export documentation. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- The broker speaks plain HTTP and is meant to be reached over a VPN
 	     (WireGuard) or the local network, usually by IP address. -->
 	<key>NSAppTransportSecurity</key>

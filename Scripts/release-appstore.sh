@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Builds marathon for the App Store on Linux and uploads it to App Store
+# Connect, without Xcode or a Mac (docs/developer/release-to-the-app-store.md):
+#
+#   1. xtool builds the release IPA, unsigned;
+#   2. the App Store provisioning profile is embedded and the store
+#      entitlements (Release/AppStore.entitlements, APNs production) filled in;
+#   3. rcodesign signs it with the Apple Distribution certificate;
+#   4. Apple's Transporter uploads it with an App Store Connect API key.
+#
+# Nothing secret is stored here: the certificate, its password, the profile
+# and the API key come from your machine, by path.
+#
+#   DIST_P12=~/.config/marathon/release/distribution.p12 \
+#   DIST_P12_PASSWORD_FILE=~/.config/marathon/release/distribution.pass \
+#   PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
+#   ASC_KEY_ID=ABC123DEFG ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000 \
+#   Scripts/release-appstore.sh [--no-upload]
+#
+# The API key file must be ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8
+# (where Transporter looks for it).
+set -euo pipefail
+
+upload=1
+[[ "${1:-}" == "--no-upload" ]] && upload=0
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+: "${DIST_P12:?path to the Apple Distribution certificate (.p12)}"
+: "${DIST_P12_PASSWORD_FILE:?path to a file holding the .p12 password}"
+: "${PROFILE:?path to the App Store provisioning profile (.mobileprovision)}"
+transporter=${TRANSPORTER:-/usr/local/itms/bin/iTMSTransporter}
+for tool in xtool rcodesign openssl python3 unzip zip; do
+	command -v "$tool" >/dev/null || { echo "release: $tool is not installed" >&2; exit 1; }
+done
+if [[ $upload == 1 ]]; then
+	: "${ASC_KEY_ID:?App Store Connect API key ID}"
+	: "${ASC_ISSUER_ID:?App Store Connect API issuer ID}"
+	[[ -x "$transporter" ]] || { echo "release: Transporter not found at $transporter (set TRANSPORTER)" >&2; exit 1; }
+	[[ -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" ]] ||
+		{ echo "release: put the API key at ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" >&2; exit 1; }
+fi
+
+plist() { python3 -I -c "import plistlib,sys; print(plistlib.load(open(sys.argv[1],'rb'))[sys.argv[2]])" "$@"; }
+version=$(plist Info.plist CFBundleShortVersionString)
+build=$(plist Info.plist CFBundleVersion)
+echo "release: marathon ${version} (${build})"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# The profile: an App Store profile of this bundle ID, its team for the entitlements.
+openssl smime -inform der -verify -noverify -in "$PROFILE" -out "$work/profile.plist" 2>/dev/null
+python3 -I - "$work/profile.plist" <<'PY'
+import plistlib, sys
+p = plistlib.load(open(sys.argv[1], "rb"))
+ent = p["Entitlements"]
+team = p["TeamIdentifier"][0]
+app = ent["application-identifier"]
+if app != f"{team}.com.dateo.marathon":
+    sys.exit(f"release: the profile is for {app}, not {team}.com.dateo.marathon")
+if ent.get("get-task-allow") or p.get("ProvisionedDevices"):
+    sys.exit("release: this is a development or ad hoc profile; use an App Store profile")
+if ent.get("aps-environment") != "production":
+    sys.exit("release: the profile has no production push; turn on Push Notifications for the App ID and renew the profile")
+open(sys.argv[1] + ".team", "w").write(team)
+PY
+team=$(cat "$work/profile.plist.team")
+sed "s/TEAM_ID/${team}/g" Release/AppStore.entitlements > "$work/entitlements.plist"
+
+echo "release: building (release configuration)"
+xtool dev build --configuration release --ipa
+ipa=xtool/Marathon.ipa
+[[ -f "$ipa" ]] || { echo "release: xtool did not produce $ipa" >&2; exit 1; }
+
+unzip -q "$ipa" -d "$work/ipa"
+app="$work/ipa/Payload/Marathon.app"
+cp "$PROFILE" "$app/embedded.mobileprovision"
+
+echo "release: signing for the App Store (team ${team})"
+rcodesign sign \
+	--p12-file "$DIST_P12" --p12-password-file "$DIST_P12_PASSWORD_FILE" \
+	--entitlements-xml-file "$work/entitlements.plist" \
+	"$app"
+
+out="xtool/Marathon-${version}-${build}.ipa"
+rm -f "$out"
+(cd "$work/ipa" && zip -qry "$root/$out" Payload)
+echo "release: ${out}"
+
+if [[ $upload == 1 ]]; then
+	echo "release: uploading to App Store Connect"
+	"$transporter" -m upload -assetFile "$out" -apiKey "$ASC_KEY_ID" -apiIssuer "$ASC_ISSUER_ID" -v informational
+	echo "release: uploaded; the build shows in App Store Connect › TestFlight once Apple has processed it"
+fi
