@@ -1,9 +1,9 @@
 ---
 type: Howto
 title: "How do I release the app?"
-description: "From an empty Apple Developer account to an App Store upload on Linux, step by step: the App ID, the Apple Distribution certificate, the App Store profile, signing with rcodesign, uploading with Transporter, TestFlight and App Review."
+description: "From an empty Apple Developer account to an App Store upload on Linux, step by step: the App ID, the Apple Distribution certificate, the App Store profile, signing with rcodesign, uploading through the App Store Connect API, TestFlight and App Review."
 tags: [developer, release, app-store, testflight, signing]
-aliases: [app store, publish, testflight, rcodesign, transporter, certificate, provisioning profile]
+aliases: [app store, publish, testflight, rcodesign, upload, certificate, provisioning profile]
 status: stable
 timestamp: "2026-11-30T14:00:00Z"
 sources:
@@ -19,7 +19,7 @@ Once per team, create three things in the Apple Developer account (an App ID, an
 Distribution** certificate and an **App Store** profile) and keep them in
 `~/.config/marathon/release/`. For every release, raise the version, tag it, and run
 `Scripts/release-appstore.sh`: it builds the release IPA with xtool, signs it with rcodesign and
-uploads it with Transporter. No Mac and no CI runner are needed; the signing material never leaves
+uploads it through the App Store Connect API (`Scripts/upload-appstore.py`). No Mac, no Transporter and no CI runner are needed; the signing material never leaves
 your machine.
 
 The guide has two parts: **Part 1** once per team (about 20 minutes), **Part 2** for every release.
@@ -159,9 +159,11 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    mv ~/Downloads/AuthKey_<KEY ID>.p8 ~/.appstoreconnect/private_keys/
    ```
 
-3. **Transporter for Linux:** download the Linux installer from the
-   [Transporter User Guide](https://help.apple.com/itc/transporteruserguide/) and run it; it
-   installs to `/usr/local/itms`. Apple's overview of uploads:
+   The **App Store Connect API** key is not the APNs key (`AuthKey_…` under Keys in the developer
+   account, used by the broker for push): the API key comes from App Store Connect › Integrations.
+3. **No Transporter needed.** `Scripts/upload-appstore.py` uploads through the App Store Connect
+   API's [build uploads](https://developer.apple.com/documentation/appstoreconnectapi/build-uploads)
+   with Python and openssl only. Apple's overview of uploads:
    [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
 
 # Part 2: every release
@@ -198,6 +200,15 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
    ASC_KEY_ID=<KEY ID> ASC_ISSUER_ID=<ISSUER ID> \
    Scripts/release-appstore.sh
+   ```
+
+   Replace `<KEY ID>` and `<ISSUER ID>` with the values from step 2 of Before you start, without
+   the angle brackets. It ends with `upload: COMPLETE` and `upload: done`. An IPA that is already
+   signed is uploaded on its own with:
+
+   ```bash
+   ASC_KEY_ID=<KEY ID> ASC_ISSUER_ID=<ISSUER ID> \
+   python3 -I Scripts/upload-appstore.py xtool/Marathon-<version>-<build>.ipa
    ```
 
 5. **TestFlight.** When Apple has processed the build (minutes to an hour) it shows under
@@ -245,8 +256,10 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 | `Error: incorrect password given when decrypting PFX data` | rcodesign cannot read the AES-encrypted `.p12` OpenSSL 3 writes; scripts from before this fix passed it on | Update the checkout (`git pull`); the script now unpacks the `.p12` with openssl first. Nothing to redo |
 | `release: cannot open … with the password in …` | The password file does not belong to this `.p12` | Make the `.p12` again with the same password file (step 5) |
 | `xtool: Failed to obtain Swift version` | Swift is not on the `PATH` in this terminal | `. ~/.local/share/swiftly/env.sh` |
-| Transporter: "bundle version must be higher" | The build number was used before | Raise `CFBundleVersion` |
-| Transporter: authentication fails | Wrong IDs, or the key is not where Transporter looks | Check both IDs and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
+| `upload: … answered 401` | Wrong Key ID or Issuer ID, or the APNs key instead of the App Store Connect API key | Check both IDs on the API keys page and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
+| `upload: … answered 403` | The API key's role cannot upload | Create a key with the **App Manager** (or Admin) role |
+| `App Store Connect has no app com.dateo.marathon` | The app record is missing | Before you start, step 1 |
+| `upload: FAILED` with a code about the version or build | The build number was used before | Raise `CFBundleVersion`, build again |
 | After revoking certificates, `xtool dev` cannot install | xtool's own development certificate was revoked too | Run `xtool dev` again; if it still fails, sign in again with `xtool auth` so xtool sets up a new development certificate |
 
 # Apple's references
