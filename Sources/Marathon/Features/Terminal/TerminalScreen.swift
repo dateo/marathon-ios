@@ -16,38 +16,73 @@ struct TerminalScreen: View {
     let agent: String
     var pane: String? = nil
     var title: String? = nil
+    /// "login": the agent's account sign-in instead of tmux.
+    var mode: String? = nil
 
     @State private var session = TerminalSession()
     @State private var showShortcuts = false
+    @State private var showSwitcher = false
+    @State private var sessions: [SessionActivity] = []
+
+    private var isLogin: Bool { mode == "login" }
+
+    /// The session tmux shows right now (its pane from the terminal title), else the one opened.
+    private var shownTitle: String {
+        if isLogin { return "Sign in to the account" }
+        if let p = session.activePane, let s = sessions.first(where: { $0.pane == p }) { return s.label }
+        return title ?? "Terminal"
+    }
 
     var body: some View {
         TerminalRepresentable(session: session)
             .background(Theme.navBg)
             .overlay(alignment: .top) { statusLine }
+            .overlay(alignment: .topTrailing) {
+                if session.copied {
+                    StatusBadge(word: "Copied", tone: .info, icon: .copy).padding(Theme.space(3)).transition(.opacity)
+                }
+            }
             .navigationTitle(title ?? agent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
-                        Text(title ?? "Terminal").font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
+                        Text(shownTitle).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
                         HStack(spacing: 4) {
                             RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
-                            Text(pane.map { "\(agent) · \($0)" } ?? agent).font(.captionText).foregroundStyle(Theme.navFg)
+                            Text((session.activePane ?? pane).map { "\(agent) · \($0)" } ?? agent).font(.captionText).foregroundStyle(Theme.navFg)
                         }
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { showShortcuts = true } label: { IconView(.keyboard, size: 20) }
-                        .accessibilityLabel("tmux shortcuts")
+                    if !isLogin {
+                        Button { showSwitcher = true } label: { IconView(.messagesSquare, size: 20) }
+                            .accessibilityLabel("Switch session")
+                        Button { showShortcuts = true } label: { IconView(.keyboard, size: 20) }
+                            .accessibilityLabel("tmux shortcuts")
+                    }
                     Button { session.close(); dismiss() } label: { Text("Detach").font(.labelText) }
                         .accessibilityHint("Ends only this view; tmux keeps running")
                 }
             }
             .sheet(isPresented: $showShortcuts) { ShortcutsSheet() }
+            .sheet(isPresented: $showSwitcher) {
+                SessionSwitcher(agent: agent, sessions: sessions, active: session.activePane ?? pane) { picked in
+                    showSwitcher = false
+                    session.switchTo(pane: picked)
+                }
+                .presentationDetents([.medium, .large])
+            }
             .dateoScreen()
             .task {
                 guard let client = model.client else { return }
-                session.prepare(client: client, agent: agent, pane: pane)
+                session.prepare(client: client, agent: agent, pane: isLogin ? nil : pane, mode: mode)
+            }
+            // The agent's sessions, for the title of the pane on screen and the switcher.
+            .polling(every: 5) {
+                guard !isLogin, let client = model.client,
+                      let r = try? await client.get("/api/activity", as: ActivityResponse.self) else { return }
+                sessions = r.agents.first { $0.agent == agent }?.sessions ?? []
             }
             .onDisappear { session.close() }
     }
@@ -83,19 +118,25 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
 
     var state: State = .connecting
     var ctrl = false
+    /// The pane tmux shows (it sets the terminal title to `stack-pane:%N`).
+    var activePane: String?
+    /// A program copied text to the clipboard (shown briefly).
+    var copied = false
 
     @ObservationIgnored weak var view: TerminalView?
     @ObservationIgnored private var client: BrokerClient?
     @ObservationIgnored private var agent = ""
     @ObservationIgnored private var pane: String?
+    @ObservationIgnored private var mode: String?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var size = (cols: 80, rows: 24)
     @ObservationIgnored private var sized = false
 
-    func prepare(client: BrokerClient, agent: String, pane: String?) {
+    func prepare(client: BrokerClient, agent: String, pane: String?, mode: String? = nil) {
         self.client = client
         self.agent = agent
         self.pane = pane
+        self.mode = mode
         // Connect once the view knows its size; if layout reports none, use 80 × 24.
         Task {
             try? await Task.sleep(for: .milliseconds(700))
@@ -115,6 +156,7 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
         c.path = "/api/term"
         c.queryItems = [URLQueryItem(name: "agent", value: agent)]
             + (pane.map { [URLQueryItem(name: "pane", value: $0)] } ?? [])
+            + (mode.map { [URLQueryItem(name: "mode", value: $0)] } ?? [])
             + [URLQueryItem(name: "cols", value: String(size.cols)), URLQueryItem(name: "rows", value: String(size.rows))]
         var req = URLRequest(url: c.url!)
         req.setValue("Bearer \(client.config.token)", forHTTPHeaderField: "Authorization")
@@ -153,6 +195,17 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
         socket = nil
         if case .closed = state { return }
         state = .closed(reason ?? "The connection to the stack ended, or the host worker (stackctl serve) did not open the terminal. tmux keeps running in the agent.")
+    }
+
+    /// Opens another session of the agent: its pane, or the whole tmux.
+    func switchTo(pane newPane: String?) {
+        socket?.cancel(with: .normalClosure, reason: nil)
+        socket = nil
+        pane = newPane
+        activePane = newPane
+        view?.feed(text: "\u{1b}[2J\u{1b}[H")
+        state = .connecting
+        connect()
     }
 
     func reconnect() {
@@ -207,7 +260,11 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
         }
     }
 
-    func setTerminalTitle(source: TerminalView, title: String) {}
+    func setTerminalTitle(source: TerminalView, title: String) {
+        if title.hasPrefix("stack-pane:%"), title.dropFirst("stack-pane:%".count).allSatisfy(\.isNumber) {
+            activePane = String(title.dropFirst("stack-pane:".count))
+        }
+    }
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func scrolled(source: TerminalView, position: Double) {}
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
@@ -222,7 +279,13 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
 
     /// The program in tmux copied text (OSC 52): onto the phone's clipboard.
     func clipboardCopy(source: TerminalView, content: Data) {
-        if let text = String(data: content, encoding: .utf8) { UIPasteboard.general.string = text }
+        guard let text = String(data: content, encoding: .utf8) else { return }
+        UIPasteboard.general.string = text
+        copied = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            copied = false
+        }
     }
 }
 
@@ -327,6 +390,58 @@ private final class KeyBarHost: UIInputView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+}
+
+// MARK: - Session switcher
+
+/// The agent's sessions; picking one opens its pane in this terminal (the
+/// web terminal's session rail on a phone).
+private struct SessionSwitcher: View {
+    var agent: String
+    var sessions: [SessionActivity]
+    var active: String?
+    var pick: (String?) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button { pick(nil) } label: {
+                        HStack(spacing: Theme.space(2)) {
+                            IconView(.squareTerminal, size: 16).foregroundStyle(Theme.fgMuted)
+                            Text("The whole tmux of \(agent)").font(.tableText).foregroundStyle(Theme.fg)
+                        }
+                    }
+                }
+                .dateoRow()
+                Section {
+                    ForEach(sessions.filter { !($0.pane ?? "").isEmpty }) { s in
+                        Button { pick(s.pane) } label: {
+                            HStack(spacing: Theme.space(3)) {
+                                AgentFace(agent: agent, mood: AgentMood(s), size: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(s.label).font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
+                                    if let step = s.currentStep {
+                                        Text(step).font(.captionText).foregroundStyle(Theme.brand).lineLimit(1)
+                                    } else if s.state == .waiting {
+                                        Text("waiting").font(.captionText).foregroundStyle(Theme.warning)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                                if s.pane == active { IconView(.check, size: 16).foregroundStyle(Theme.brand) }
+                            }
+                        }
+                        .accessibilityLabel("\(s.label) in the terminal")
+                    }
+                } header: { SectionHeader("Sessions") }
+                .dateoRow()
+            }
+            .dateoList()
+            .navigationTitle("Switch session")
+            .navigationBarTitleDisplayMode(.inline)
+            .dateoScreen()
+        }
+    }
 }
 
 // MARK: - Shortcuts

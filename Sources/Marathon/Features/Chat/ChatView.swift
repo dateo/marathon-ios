@@ -20,6 +20,10 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var sending = false
     @State private var loaded = false
+    /// This session's live activity (its name, step and whether it can be renamed).
+    @State private var live: SessionActivity?
+    @State private var canRename = false
+    @State private var renaming: RenameTarget?
     @FocusState private var composing: Bool
 
     var body: some View {
@@ -56,15 +60,28 @@ struct ChatView: View {
                     .accessibilityLabel("Open the terminal")
             }
             ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(title).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
-                    HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
-                        Text(agent).font(.captionText).foregroundStyle(Theme.navFg)
+                Button {
+                    if canRename, !session.isEmpty {
+                        renaming = RenameTarget(agent: agent, session: session, current: live?.title ?? "")
+                    }
+                } label: {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text(live?.label ?? title).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
+                            if canRename { IconView(.pencil, size: 12).foregroundStyle(Theme.navFg) }
+                        }
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
+                            Text(live?.currentStep ?? agent).font(.captionText).foregroundStyle(Theme.navFg).lineLimit(1)
+                        }
                     }
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(canRename ? "Rename session" : (live?.label ?? title))
             }
         }
+        .renameSession($renaming) { Task { await loadLive() } }
+        .polling(every: 4) { await loadLive() }
         .dateoScreen()
         .polling(every: 3) { await load() }
     }
@@ -121,6 +138,15 @@ struct ChatView: View {
         }
         .padding(.horizontal, Theme.space(4)).padding(.vertical, Theme.space(2))
         .background(Theme.bgPage)
+    }
+
+    /// The session in the agents' live activity (`/api/activity`).
+    private func loadLive() async {
+        guard let client = model.client,
+              let r = try? await client.get("/api/activity", as: ActivityResponse.self),
+              let a = r.agents.first(where: { $0.agent == agent }) else { return }
+        live = a.sessions?.first { $0.sessionId == session }
+        canRename = a.has("rename")
     }
 
     private func load() async {

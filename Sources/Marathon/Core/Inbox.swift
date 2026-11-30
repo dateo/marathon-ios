@@ -21,11 +21,13 @@ struct InboxItem: Decodable, Identifiable, Hashable, Sendable {
     var openItems: [String]?
     var background: Int?
     var urgency: String?
+    /// Who asked: "phei" for questions phei put in the inbox.
+    var source: String?
     var deadline: Date?
     var a2ui: [JSONValue]
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, agent, sessionId, cwd, created, summary, status, error, tool, openItems, background, urgency, deadline, a2ui
+        case id, kind, agent, sessionId, cwd, created, summary, status, error, tool, openItems, background, urgency, deadline, a2ui, source
     }
 
     init(from d: Decoder) throws {
@@ -45,6 +47,7 @@ struct InboxItem: Decodable, Identifiable, Hashable, Sendable {
         urgency = try c.decodeIfPresent(String.self, forKey: .urgency)
         deadline = try c.decodeIfPresent(Date.self, forKey: .deadline)
         a2ui = try c.decodeIfPresent([JSONValue].self, forKey: .a2ui) ?? []
+        source = try c.decodeIfPresent(String.self, forKey: .source)
     }
 
     /// The kind as the web UI and stackctl name it (StatusBadge words).

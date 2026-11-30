@@ -67,9 +67,14 @@ enum Theme {
 
     /// The agent's identity colour: agent N is `chart-N` (web UI, TUI and tmux do the same).
     static func agentColor(_ agent: String) -> Color {
-        if let n = Int(agent.split(separator: "-").last ?? ""), (1...8).contains(n) { return chart[n - 1] }
-        let h = agent.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-        return chart[h % 8]
+        chart[agentIndex(agent) - 1]
+    }
+
+    /// 1…8, as the web UI counts: ((trailing number − 1) mod 8) + 1, or 8 without a number.
+    static func agentIndex(_ agent: String) -> Int {
+        let digits = agent.reversed().prefix { $0.isNumber }
+        guard let n = Int(String(digits.reversed())), n > 0 else { return 8 }
+        return ((n - 1) % 8) + 1
     }
 
     // Radii and spacing (4 px steps)

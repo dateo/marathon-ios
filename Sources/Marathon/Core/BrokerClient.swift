@@ -159,7 +159,8 @@ struct BrokerClient: Sendable {
     }
 
     /// Sends an A2UI v1.0 action message, as a button on a surface does.
-    func action(name: String, surfaceId: String, sourceComponentId: String, context: JSONValue) async throws {
+    @discardableResult
+    func action(name: String, surfaceId: String, sourceComponentId: String, context: JSONValue) async throws -> JSONValue {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let body: JSONValue = [
@@ -172,6 +173,6 @@ struct BrokerClient: Sendable {
                 "context": context,
             ],
         ]
-        try await post("/api/action", body)
+        return try await post("/api/action", body)
     }
 }

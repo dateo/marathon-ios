@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// Every agent and every session in it, with what it does right now.
+/// Every agent and every session in it, with what it does right now: the
+/// session's face and a line in plain words, what the agent needs (signing in,
+/// sessions a restart stopped), and the way to the terminal.
 struct AgentsView: View {
     @Environment(AppModel.self) private var model
     @State private var agents: [AgentActivity] = []
     @State private var error: String?
     @State private var loaded = false
     @State private var terminal: TerminalTarget?
+    @State private var request: RequestTarget?
+    @State private var newSessionAgent: NewSessionTarget?
+    @State private var busy: Set<String> = []
+    @State private var rowErrors: [String: String] = [:]
 
     var body: some View {
         List {
@@ -14,50 +20,22 @@ struct AgentsView: View {
                 Banner(tone: .danger, title: "Agents could not be loaded.", message: error)
                     .listRowBackground(Color.clear)
             }
+            if !agents.isEmpty {
+                Text(summary).font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .listRowBackground(Color.clear)
+            }
             ForEach(agents) { agent in
                 Section {
+                    agentFacts(agent)
+                    restarted(agent)
                     let sessions = agent.sessions ?? []
                     if sessions.isEmpty {
                         Text("No session running").font(.tableText).foregroundStyle(Theme.fgMuted)
                     }
-                    ForEach(sessions) { s in
-                        NavigationLink {
-                            ChatView(agent: agent.agent, session: s.sessionId ?? "", title: s.label,
-                                     canStop: agent.has("interrupt"), pane: s.pane)
-                        } label: {
-                            SessionActivityRow(session: s)
-                        }
-                        .disabled((s.sessionId ?? "").isEmpty)
-                        .swipeActions(edge: .leading) {
-                            if let p = s.pane, !p.isEmpty {
-                                Button { terminal = TerminalTarget(agent: agent.agent, pane: p, title: s.label) } label: {
-                                    Label("Terminal", lucide: .squareTerminal)
-                                }
-                                .tint(Theme.navBg)
-                            }
-                        }
-                        .swipeActions {
-                            if s.state == .working, agent.has("interrupt"), !(s.pane ?? "").isEmpty, let sid = s.sessionId {
-                                Button(role: .destructive) { Task { await stop(agent.agent, sid) } } label: { Label("Stop", lucide: .square) }
-                                    .tint(Theme.danger)
-                            }
-                        }
-                    }
+                    ForEach(sessions) { s in sessionRow(agent, s) }
                     ForEach((agent.runs ?? []).prefix(5)) { RunRow(run: $0) }
                 } header: {
-                    HStack(spacing: Theme.space(2)) {
-                        AgentChip(agent: agent.agent)
-                        if agent.connected != true { StatusBadge(word: "Not connected", tone: .neutral, icon: .unplug) }
-                        Spacer()
-                        Text(agent.email).font(.captionText).foregroundStyle(Theme.fgSubtle).textCase(nil).lineLimit(1)
-                        Button { terminal = TerminalTarget(agent: agent.agent, pane: nil, title: nil) } label: {
-                            HStack(spacing: 4) { IconView(.squareTerminal, size: 16); Text("Terminal").font(.labelText).textCase(nil) }
-                                .frame(minHeight: 32)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.brand)
-                        .accessibilityLabel("Open the terminal of \(agent.agent)")
-                    }
+                    header(agent)
                 }
                 .dateoRow()
             }
@@ -71,7 +49,9 @@ struct AgentsView: View {
                 IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
             }
         }
-        .navigationDestination(item: $terminal) { t in TerminalScreen(agent: t.agent, pane: t.pane, title: t.title) }
+        .navigationDestination(item: $terminal) { t in TerminalScreen(agent: t.agent, pane: t.pane, title: t.title, mode: t.mode) }
+        .navigationDestination(item: $request) { r in InboxItemView(itemId: r.id) }
+        .navigationDestination(item: $newSessionAgent) { t in NewSessionView(agent: t.agent) }
         .navigationTitle("Agents")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -83,6 +63,155 @@ struct AgentsView: View {
         .polling(every: 4) { await load() }
         .dateoScreen()
     }
+
+    /// "3 sessions working · 1 waiting for you · 2 idle".
+    private var summary: String {
+        let all = agents.flatMap { $0.sessions ?? [] }
+        let working = all.filter { [.working, .background].contains($0.state) }.count
+        let waiting = all.filter { $0.state == .waiting }.count
+        let idle = all.count - working - waiting
+        let sessions = working == 1 ? "1 session" : "\(working) sessions"
+        return "\(sessions) working · \(waiting) waiting for you · \(idle) idle"
+    }
+
+    // MARK: Agent
+
+    private func header(_ agent: AgentActivity) -> some View {
+        HStack(spacing: Theme.space(2)) {
+            AgentChip(agent: agent.agent)
+            if agent.connected != true { StatusBadge(word: "No reports", tone: .neutral, icon: .unplug) }
+            Spacer()
+            Text(agent.email).font(.captionText).foregroundStyle(Theme.fgSubtle).textCase(nil).lineLimit(1)
+            Menu {
+                Button { terminal = TerminalTarget(agent: agent.agent) } label: { Label("Open the whole tmux", lucide: .squareTerminal) }
+                Button { newSessionAgent = NewSessionTarget(agent: agent.agent) } label: { Label("New session", lucide: .plus) }
+                if agent.needsLogin {
+                    Button { terminal = TerminalTarget(agent: agent.agent, title: "Log in", mode: "login") } label: { Label("Log in", lucide: .logIn) }
+                }
+            } label: {
+                IconView(.ellipsis, size: 20).frame(width: 36, height: 32).contentShape(Rectangle())
+            }
+            .foregroundStyle(Theme.brand)
+            .accessibilityLabel("Actions for \(agent.agent)")
+        }
+    }
+
+    @ViewBuilder private func agentFacts(_ agent: AgentActivity) -> some View {
+        if agent.isLocal {
+            HStack {
+                StatusBadge(word: "Local model: \((agent.model ?? "").isEmpty ? "unknown" : agent.model!)", tone: .info)
+                Spacer(minLength: 0)
+            }
+        }
+        if agent.needsLogin {
+            HStack(spacing: Theme.space(2)) {
+                StatusBadge(word: "Not logged in", tone: .warning)
+                Spacer(minLength: 0)
+                Button { terminal = TerminalTarget(agent: agent.agent, title: "Log in", mode: "login") } label: {
+                    ButtonLabel("Log in", icon: .logIn)
+                }
+                .buttonStyle(DateoButtonStyle(role: .primary, fullWidth: false))
+            }
+        }
+    }
+
+    /// Sessions a container restart stopped: resume them where they were, or forget them.
+    @ViewBuilder private func restarted(_ agent: AgentActivity) -> some View {
+        let stopped = agent.restarted ?? []
+        if !stopped.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.space(2)) {
+                HStack {
+                    Text("Stopped by restart").font(.labelText).foregroundStyle(Theme.warning)
+                    Spacer()
+                    if stopped.count > 1 {
+                        Button {
+                            Task { for r in stopped { await restartAction("resume", agent.agent, r) } }
+                        } label: { ButtonLabel("Resume all", icon: .rotateCcw) }
+                        .buttonStyle(DateoButtonStyle(role: .standard, fullWidth: false))
+                    }
+                }
+                ForEach(stopped) { r in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: Theme.space(2)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.label).font(.tableText).foregroundStyle(Theme.fg).lineLimit(2)
+                                Text(Format.folder(r.cwd ?? "")).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                            }
+                            Spacer(minLength: 0)
+                            Button { Task { await restartAction("resume", agent.agent, r) } } label: {
+                                ButtonLabel("Resume", icon: .rotateCcw, busy: busy.contains(r.sessionId))
+                            }
+                            .buttonStyle(DateoButtonStyle(role: .primary, fullWidth: false))
+                            .disabled(busy.contains(r.sessionId))
+                            .accessibilityLabel("Resume \(r.label)")
+                            Button { Task { await restartAction("dismiss", agent.agent, r) } } label: {
+                                IconView(.x, size: 16).frame(width: 36, height: 36)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Theme.fgMuted)
+                            .accessibilityLabel("Forget \(r.label)")
+                        }
+                        if let e = rowErrors[r.sessionId] { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                    }
+                }
+            }
+            .padding(Theme.space(3))
+            .background(Theme.warningSoft, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+        }
+    }
+
+    // MARK: Session
+
+    private func sessionRow(_ agent: AgentActivity, _ s: SessionActivity) -> some View {
+        NavigationLink {
+            ChatView(agent: agent.agent, session: s.sessionId ?? "", title: s.label,
+                     canStop: agent.has("interrupt"), pane: s.pane)
+        } label: {
+            SessionActivityRow(agent: agent.agent, session: s)
+        }
+        .disabled((s.sessionId ?? "").isEmpty && (s.pane ?? "").isEmpty)
+        .swipeActions(edge: .leading) {
+            if let item = s.waitingItem, !item.isEmpty {
+                Button { request = RequestTarget(id: item) } label: { Label(answerWord(s), lucide: .hand) }
+                    .tint(Theme.warning)
+            }
+            if let p = s.pane, !p.isEmpty {
+                Button { terminal = TerminalTarget(agent: agent.agent, pane: p, title: s.label) } label: {
+                    Label("Terminal", lucide: .squareTerminal)
+                }
+                .tint(Theme.navBg)
+            }
+        }
+        .swipeActions {
+            if s.state == .working, agent.has("interrupt"), !(s.pane ?? "").isEmpty, let sid = s.sessionId {
+                Button(role: .destructive) { Task { await stop(agent.agent, sid) } } label: { Label("Stop", lucide: .square) }
+                    .tint(Theme.danger)
+            }
+        }
+        .contextMenu {
+            if let item = s.waitingItem, !item.isEmpty {
+                Button { request = RequestTarget(id: item) } label: { Label(answerWord(s), lucide: .hand) }
+            }
+            if let p = s.pane, !p.isEmpty {
+                Button { terminal = TerminalTarget(agent: agent.agent, pane: p, title: s.label) } label: {
+                    Label("Open in the terminal", lucide: .squareTerminal)
+                }
+            }
+            if s.state == .working, agent.has("interrupt"), !(s.pane ?? "").isEmpty, let sid = s.sessionId {
+                Button(role: .destructive) { Task { await stop(agent.agent, sid) } } label: { Label("Stop", lucide: .square) }
+            }
+        }
+    }
+
+    /// "Continue" for an interrupted session, "Answer" when it waits, "Reply" to a finished turn.
+    private func answerWord(_ s: SessionActivity) -> String {
+        if s.waiting == "interrupted" { return "Continue" }
+        if s.state == .waiting { return "Answer" }
+        return "Reply"
+    }
+
+    // MARK: Data
 
     private func load() async {
         guard let client = model.client else { return }
@@ -106,6 +235,27 @@ struct AgentsView: View {
             Haptics.error()
         }
     }
+
+    /// `POST /api/restarted/resume` or `/dismiss`.
+    private func restartAction(_ action: String, _ agent: String, _ r: RestartedSession) async {
+        busy.insert(r.sessionId)
+        rowErrors[r.sessionId] = nil
+        defer { busy.remove(r.sessionId) }
+        do {
+            try await model.client?.post("/api/restarted/\(action)", ["agent": agent, "session": r.sessionId])
+            Haptics.success()
+            await load()
+        } catch {
+            rowErrors[r.sessionId] = error.localizedDescription
+            Haptics.error()
+        }
+    }
+}
+
+struct RequestTarget: Hashable, Identifiable { var id: String }
+struct NewSessionTarget: Hashable, Identifiable {
+    var agent: String
+    var id: String { agent }
 }
 
 extension SessionActivity {
@@ -125,31 +275,79 @@ extension SessionActivity {
         case .sleeping: return KindBadge(word: "Sleeping", tone: .neutral, icon: .moon)
         }
     }
+
+    /// What the session does, in plain words, as the web UI's speech bubble says it.
+    var bubble: (main: String, sub: String?) {
+        let toolLine = [tool?.name ?? "", tool?.detail ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        switch state {
+        case .waiting:
+            switch waiting {
+            case "interrupted":
+                return ("Interrupted: a background command was stopped", "The session restarted mid-task and does not continue by itself.")
+            case "dialog": return ("Asks before it starts", nil)
+            case "question", "ask": return ("Has a question for you", toolLine.isEmpty ? nil : toolLine)
+            case "permission": return ("Waits for your decision", toolLine.isEmpty ? nil : toolLine)
+            case "idle":
+                if let n = waitingOpen, n > 0 {
+                    return (n == 1 ? "Finished, 1 open point for you" : "Finished, \(n) open points for you", nil)
+                }
+                return ("Waits for you in the terminal", waitingFor)
+            default:
+                return ("Waits for you in the terminal", waitingFor)
+            }
+        case .working:
+            return (toolLine.isEmpty ? "Thinking" : toolLine, nil)
+        case .background:
+            let n = shells ?? 1
+            return (n == 1 ? "Waiting for a background shell" : "Waiting for \(n) background shells", "Continues by itself when they finish.")
+        case .new:
+            return ("New session, no prompt yet", nil)
+        case .idle, .sleeping:
+            if waiting == "idle" { return ("Finished, waiting for your next prompt", text) }
+            let idleFor = Format.relative(seconds: self.since).replacingOccurrences(of: "\u{00A0}", with: " ")
+                .replacingOccurrences(of: " ago", with: "")
+            return ("Idle for \(idleFor)", text)
+        }
+    }
 }
 
 struct SessionActivityRow: View {
+    var agent: String
     var session: SessionActivity
 
     var body: some View {
         let b = session.badge
-        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
-            HStack(spacing: Theme.space(2)) {
-                StatusBadge(word: b.word, tone: b.tone, icon: b.icon, spinning: session.state == .working)
-                Spacer(minLength: 0)
-                Text(Format.relative(seconds: session.since)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+        let bubble = session.bubble
+        HStack(alignment: .top, spacing: Theme.space(3)) {
+            AgentFace(agent: agent, mood: AgentMood(session), size: 40)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: Theme.space(1)) {
+                HStack(spacing: Theme.space(2)) {
+                    StatusBadge(word: b.word, tone: b.tone, icon: b.icon, spinning: session.state == .working)
+                    Spacer(minLength: 0)
+                    Text(Format.relative(seconds: session.since)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                }
+                Text(session.label).font(.tableMedium).foregroundStyle(Theme.fg).lineLimit(2)
+                if let step = session.currentStep {
+                    Text(step).font(.captionText).foregroundStyle(Theme.brand).lineLimit(2)
+                }
+                Text(bubble.main)
+                    .font(session.state == .working && bubble.main != "Thinking" ? .dataSmall : .captionText)
+                    .foregroundStyle(Theme.fgMuted).lineLimit(2)
+                if let sub = bubble.sub, !sub.isEmpty {
+                    Text(sub).font(.captionText).foregroundStyle(Theme.fgSubtle).lineLimit(2)
+                }
+                HStack(spacing: Theme.space(2)) {
+                    Text(Format.folder(session.cwd ?? "")).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                    if let m = session.model, !m.isEmpty {
+                        Text(m).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                    }
+                    if let c = session.context, c > 0 {
+                        Text("context \(Format.tokens(Double(c)))").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                    }
+                }
+                .lineLimit(1)
             }
-            Text(session.label).font(.tableMedium).foregroundStyle(Theme.fg).lineLimit(2)
-            if session.state == .working, let tool = session.tool?.name, !tool.isEmpty {
-                Text([tool, session.tool?.detail ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.dataSmall).foregroundStyle(Theme.fgMuted).lineLimit(2)
-            } else if let t = session.text, !t.isEmpty {
-                Text(t).font(.captionText).foregroundStyle(Theme.fgMuted).lineLimit(2)
-            }
-            HStack(spacing: Theme.space(2)) {
-                Text(Format.folder(session.cwd ?? "")).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
-                if let m = session.model, !m.isEmpty { Text(m).font(.captionText).foregroundStyle(Theme.fgSubtle) }
-            }
-            .lineLimit(1)
         }
         .padding(.vertical, Theme.space(1))
     }
@@ -198,21 +396,31 @@ struct RunRow: View {
     }
 }
 
-/// Starts another session on an agent (`/api/new-session`, an A2UI form).
+/// Starts another session on an agent (`/api/new-session`, an A2UI form). The
+/// form depends on the agent (its earlier sessions to continue, its teams), so
+/// it reloads when another agent is picked. A started session opens in the
+/// terminal, as on the web.
 struct NewSessionView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    var agent: String? = nil
+
     @State private var surface: A2UISurface?
     @State private var error: String?
+    @State private var started: TerminalTarget?
 
     var body: some View {
         Group {
             if let surface {
                 A2UISurfaceView(surface: surface) { button, context in
-                    try await model.client?.action(name: button.event, surfaceId: surface.surfaceId,
-                                                   sourceComponentId: button.id, context: context)
-                    dismiss()
+                    let r = try await model.client?.action(name: button.event, surfaceId: surface.surfaceId,
+                                                           sourceComponentId: button.id, context: context)
+                    let a = r?["agent"]?.string ?? context["agent"]?.strings.first ?? agent ?? ""
+                    if !a.isEmpty {
+                        let pane = r?["pane"]?.string
+                        started = TerminalTarget(agent: a, pane: (pane?.isEmpty == false) ? pane : nil, title: "Started on \(a)")
+                    }
                 }
+                .id(surface.surfaceId + (surface.data["agent"]?.strings.first ?? ""))
             } else if let error {
                 EmptyState(icon: .triangleAlert, title: "No new session possible", message: error)
             } else {
@@ -223,23 +431,45 @@ struct NewSessionView: View {
         .background(Theme.bgPage)
         .navigationTitle("New session")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $started) { t in TerminalScreen(agent: t.agent, pane: t.pane, title: t.title) }
         .dateoScreen()
-        .task {
-            do {
-                let r = try await model.client?.get("/api/new-session", as: JSONValue.self)
-                surface = A2UISurface(messages: r?["a2ui"]?.array ?? [])
-                if surface == nil { error = "The stack sent no form to start a session with. Update the stack, then try again." }
-            } catch {
-                self.error = error.localizedDescription
+        .task { await load(agent: agent, keep: nil) }
+    }
+
+    /// Loads the form for an agent; `keep` carries the folder and prompt already typed.
+    private func load(agent: String?, keep: JSONValue?) async {
+        do {
+            let q = agent.map { ["agent": $0] } ?? [:]
+            let r = try await model.client?.get("/api/new-session", query: q, as: JSONValue.self)
+            guard let s = A2UISurface(messages: r?["a2ui"]?.array ?? []) else {
+                error = "The stack sent no form to start a session with. Update the stack, then try again."
+                return
             }
+            if let keep {
+                for key in ["folder", "prompt"] {
+                    if let v = keep[key]?.string, !v.isEmpty { s.setText(v, at: "/\(key)") }
+                }
+            }
+            let chosen = s.data["agent"]?.strings.first
+            s.onChange = { [weak s] path in
+                guard path == "/agent", let s, let picked = s.data["agent"]?.strings.first, picked != chosen else { return }
+                let typed = s.data
+                Task { await load(agent: picked, keep: typed) }
+            }
+            surface = s
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }
 
-/// Which tmux to open: the agent's, or one session's pane in it.
+/// Which terminal to open: the agent's whole tmux, one session's pane in it,
+/// or (`mode` "login") the agent's account sign-in.
 struct TerminalTarget: Hashable, Identifiable {
     var agent: String
-    var pane: String?
-    var title: String?
-    var id: String { agent + (pane ?? "") }
+    var pane: String? = nil
+    var title: String? = nil
+    var mode: String? = nil
+    var id: String { agent + (pane ?? "") + (mode ?? "") }
 }
