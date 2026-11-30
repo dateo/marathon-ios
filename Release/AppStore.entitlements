@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Store builds (Scripts/release-appstore.sh). TEAM_ID is filled in
+	     from the provisioning profile; push goes through APNs production. -->
+	<key>application-identifier</key>
+	<string>TEAM_ID.com.dateo.marathon</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAM_ID</string>
+	<key>aps-environment</key>
+	<string>production</string>
+	<key>get-task-allow</key>
+	<false/>
+</dict>
+</plist>

@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+* **Creation**: [How do I release the app?](developer/release.md): version 1.0.0 (build 1) in `Info.plist`, the export compliance answer, `Release/AppStore.entitlements` (APNs production) and `Scripts/release-appstore.sh`, which builds, signs and uploads the App Store build on Linux.
 * **Creation**: [OpenSSF Baseline Level 1](developer/openssf-baseline.md): the control-by-control evidence, `security-insights.yml`, the CI workflow (commit messages, gitleaks, no build output, scripts, iOS build), the ruleset for `main`, the bug report form, the commit hooks (`make hooks`) and `Scripts/github-settings.sh`, which also sets the GitHub About section from `.github/about.json`. CONTRIBUTING.md and the README badges say so.
 * **Creation**: [Work with teams and channels](how-to/work-with-teams-and-channels.md): the app's Teams and Channels pages, starting a session in a team, adding and taking out sessions.
 * **Update**: The [glossary](glossary.md) has channel, local agent, standing team, stopped by restart and team; `README.md` lists the faces, renaming, resume after a restart, agent sign-in, Teams, Channels and the local model.
