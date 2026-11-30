@@ -6,7 +6,8 @@
 #   2. the App Store provisioning profile is embedded and the store
 #      entitlements (Release/AppStore.entitlements, APNs production) filled in;
 #      Scripts/appstore-prepare.py adds what Xcode would (the iOS SDK version,
-#      the DT* build keys, the icon sizes), read from xtool's Xcode SDK;
+#      the DT* build keys) from xtool's Xcode SDK, and the icon catalog the
+#      ci workflow compiles on GitHub's macOS runner;
 #   3. rcodesign signs it with the Apple Distribution certificate;
 #   4. Scripts/upload-appstore.py uploads it through the App Store Connect
 #      API with an App Store Connect API key (no Transporter needed).
@@ -104,11 +105,12 @@ if info.get("CFBundleIdentifier") != "com.dateo.marathon":
 PY
 
 # xtool on Linux writes neither the SDK version nor the build keys Xcode adds,
-# and no icon set; App Store Connect refuses the build without them.
+# and no icon catalog; App Store Connect refuses the build without them. The
+# catalog comes from the ci workflow (artifact app-icon-catalog).
 sdk_bundle=${XTOOL_SDK:-$(xtool sdk status 2>/dev/null | sed -n 's/^ *Path: //p')}
 [[ -n "$sdk_bundle" && -d "$sdk_bundle" ]] ||
 	{ echo "release: cannot find xtool's SDK (xtool sdk status); set XTOOL_SDK to its path" >&2; exit 1; }
-python3 -I Scripts/appstore-prepare.py "$app" "$sdk_bundle"
+python3 -I Scripts/appstore-prepare.py "$app" "$sdk_bundle" "${ICON_CATALOG:-$HOME/.config/marathon/release/app-icon-catalog}"
 
 echo "release: signing for the App Store (team ${team})"
 # rcodesign cannot read the AES-encrypted .p12 that OpenSSL 3 writes by

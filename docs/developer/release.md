@@ -38,6 +38,19 @@ the privacy policy the listing links to is [docs/privacy-policy.md](../privacy-p
   `xtool sdk status` shows the installed SDK. An older one: download the Xcode 26 `.xip` from
   [Apple's downloads](https://developer.apple.com/download/all/?q=xcode) (no Mac needed) and run
   `xtool sdk install ~/Downloads/Xcode_26*.xip`.
+- The **app icon catalog** (`Assets.car`): App Store Connect requires one, and only Xcode's
+  `actool` compiles it. The `ci` workflow makes it from `Resources/AppIcon.png` on GitHub's macOS
+  runner, so no Mac of your own is needed; nothing is signed there. Fetch it once, and again
+  whenever the icon changes: [Actions › ci](https://github.com/dateo/marathon-ios/actions/workflows/ci.yml)
+  › the latest run on `main` › **Artifacts** › `app-icon-catalog` (signed in to GitHub), then
+
+  ```bash
+  rm -rf ~/.config/marathon/release/app-icon-catalog
+  unzip ~/Downloads/app-icon-catalog.zip -d ~/.config/marathon/release/app-icon-catalog
+  ls ~/.config/marathon/release/app-icon-catalog   # Assets.car, partial.plist, AppIcon…png
+  ```
+
+  Another folder: set `ICON_CATALOG`.
 - `openssl`, `python3`, `zip` and `unzip` (on Ubuntu all present or `sudo apt install zip unzip`).
 
 Three things are easy to mix up. Only the middle one signs the app:
@@ -198,10 +211,9 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    `release: iOS 26.1 SDK (…), Xcode 2610 (…)`), signs and ends with
    `release: xtool/Marathon-<version>-<build>.ipa`.
 
-   xtool builds on Linux without Xcode's last steps, so `Scripts/appstore-prepare.py` adds them
-   from xtool's Xcode SDK: the SDK version in the binary, the `DT…` build keys in `Info.plist` and
-   the icon sizes (120, 180, 152, 167 px) made from `AppIcon.png`. There is no icon catalog
-   (`Assets.car`); only Xcode's `actool` on a Mac can make one.
+   xtool builds on Linux without Xcode's last steps, so `Scripts/appstore-prepare.py` adds them:
+   the SDK version in the binary and the `DT…` build keys in `Info.plist` from xtool's Xcode SDK,
+   and the icon catalog from `~/.config/marathon/release/app-icon-catalog` (Before you start).
 
 4. **Upload:** the same command without `--no-upload`, plus the API key's IDs:
 
@@ -274,7 +286,8 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 | `upload: error: 90507 Missing Info.plist value … DTPlatformName` | Same: a build from before `appstore-prepare.py` | `git pull`, run the script again |
 | `release: xtool's SDK is iOS 18…` | xtool was set up with an older Xcode | Install the Xcode 26 SDK (Before you start) |
 | `release: cannot read the Xcode version from the SDK` | The SDK does not say which Xcode it came from | Set `XCODE_VERSION` (26.1 → `2610`) and `XCODE_BUILD` (the build in brackets on [Apple's releases](https://developer.apple.com/news/releases/), e.g. `17B55`) for the Xcode the `.xip` was |
-| `upload: error:` about the app icon or the icon catalog (`CFBundleIconName`, `Assets.car`) | App Store Connect wants an icon catalog, which only Xcode on a Mac can make | Build the app unsigned on GitHub's macOS runner and sign it here; ask for that change |
+| `upload: error: 91111 Missing app icon`, `90022` or `90023` (icon 120 × 120 or 152 × 152) | The build has no icon catalog | Fetch `app-icon-catalog` (Before you start) and run the script again |
+| `release: no icon catalog in …` | The artifact is not unzipped there | Before you start, the icon catalog |
 | `upload: FAILED` with a code about the version or build | The build number was used before | Raise `CFBundleVersion`, build again |
 | After revoking certificates, `xtool dev` cannot install | xtool's own development certificate was revoked too | Run `xtool dev` again; if it still fails, sign in again with `xtool auth` so xtool sets up a new development certificate |
 
