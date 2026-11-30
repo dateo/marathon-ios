@@ -9,7 +9,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<!-- Only the encryption built into iOS (HTTPS, the keychain): exempt from
 	     export documentation. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -38,6 +38,14 @@
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- iPhone only for now: on an iPad the app runs in an iPhone-sized window.
+	     Once a version with iPad support is on the App Store, iPad support can
+	     never be removed again, so add 2 here only with an iPad layout and
+	     13-inch iPad screenshots. -->
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

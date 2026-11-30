@@ -88,6 +88,9 @@ marathon and this app are open source (AGPL-3.0): https://github.com/dateo/marat
 
 # Screenshots
 
+The app is iPhone only (`UIDeviceFamily` = 1 in `Info.plist`), so App Store Connect asks for no
+iPad screenshots. On an iPad it runs in an iPhone-sized window.
+
 Required: the 6.9-inch display (1320 × 2868) and, until Apple drops it, the 6.5-inch display
 (1284 × 2778); see Apple's
 [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications).

@@ -98,6 +98,12 @@ python3 -I - "$app/Info.plist" <<'PY'
 import plistlib, sys
 path = sys.argv[1]
 info = plistlib.load(open(path, "rb"))
+# xtool adds iPhone and iPad; the store build takes the devices from Info.plist.
+family = plistlib.load(open("Info.plist", "rb")).get("UIDeviceFamily")
+if family and info.get("UIDeviceFamily") != family:
+    print(f"release: devices {info.get('UIDeviceFamily')} set to {family} (Info.plist)")
+    info["UIDeviceFamily"] = family
+    plistlib.dump(info, open(path, "wb"))
 if info.get("CFBundleIdentifier") != "com.dateo.marathon":
     print(f"release: bundle ID {info.get('CFBundleIdentifier')} set to com.dateo.marathon")
     info["CFBundleIdentifier"] = "com.dateo.marathon"
