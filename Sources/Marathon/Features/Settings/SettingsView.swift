@@ -13,7 +13,9 @@ struct SettingsView: View {
         List {
             Section {
                 fact("Stack", model.config?.baseURL.absoluteString ?? "—", mono: true)
-                if model.config?.isSSO == true {
+                if model.config?.isDemo == true {
+                    fact("Signed in to", "the demo (sample data)")
+                } else if model.config?.isSSO == true {
                     fact("Signed in as", model.config?.user ?? "—")
                     fact("Session ends", model.config?.expires.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "—")
                 } else {

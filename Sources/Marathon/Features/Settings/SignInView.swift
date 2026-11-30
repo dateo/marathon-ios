@@ -126,6 +126,13 @@ struct SignInView: View {
             .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || busy != nil)
         Text("The stack speaks plain HTTP: reach it over a VPN such as WireGuard, and add this phone's address to BROKER_ALLOW.")
             .font(.captionText).foregroundStyle(Theme.fgSubtle)
+
+        divider("no stack yet")
+        Button { Task { await tryDemo() } } label: { ButtonLabel("Try the demo", icon: .play, busy: busy == "demo") }
+            .buttonStyle(.standard)
+            .disabled(busy != nil)
+        Text("Sample agents, requests and conversations on this phone only; nothing connects anywhere.")
+            .font(.captionText).foregroundStyle(Theme.fgSubtle)
     }
 
     /// Step 2: single sign-on first, then the inbox token.
@@ -231,6 +238,17 @@ struct SignInView: View {
             await signInSSO()
         } else if n.sso != true {
             focus = .token
+        }
+    }
+
+    private func tryDemo() async {
+        busy = "demo"
+        defer { busy = nil }
+        do {
+            try await model.signIn(.demo)
+            Haptics.success()
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 

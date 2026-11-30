@@ -4,7 +4,7 @@ import Foundation
 /// (`BROKER_TOKEN`) or an SSO session the broker issued to the app. Either is
 /// sent as a Bearer token.
 struct BrokerConfig: Codable, Equatable, Sendable {
-    enum Method: String, Codable, Sendable { case token, sso }
+    enum Method: String, Codable, Sendable { case token, sso, demo }
 
     var baseURL: URL
     var token: String
@@ -14,6 +14,10 @@ struct BrokerConfig: Codable, Equatable, Sendable {
     var expires: Date? = nil
 
     var isSSO: Bool { method == .sso }
+    /// The built-in demo: sample data on the phone, no stack (DemoStack).
+    var isDemo: Bool { method == .demo }
+
+    static let demo = BrokerConfig(baseURL: URL(string: "https://demo.invalid")!, token: "demo", method: .demo)
 
     /// Reads the sign-in link stackctl shows (`W`): `http://host:8791/#token=…`,
     /// or a plain address. The token is empty when the link has none.
@@ -123,6 +127,7 @@ struct BrokerClient: Sendable {
     }
 
     func data(_ method: String, _ path: String, query: [String: String] = [:], body: Data? = nil) async throws -> Data {
+        if config.isDemo { return try await DemoStack.shared.answer(method, path, query: query, body: body) }
         let (data, resp) = try await session.data(for: request(method, path, query, body: body))
         guard let http = resp as? HTTPURLResponse else { throw BrokerError.badResponse }
         guard (200..<300).contains(http.statusCode) else {

@@ -71,6 +71,13 @@ state in a cookie for the address the sheet opens; if the app opens the stack un
 address (an IP address instead of the host name, another port), the cookie does not come back
 and the sign-in ends on the web sign-in page. Closing that sheet just cancels.
 
+# Can I try the app without a stack?
+
+Yes. **Try the demo** on the first sign-in screen opens every page with sample agents, requests,
+conversations, sessions, usage, teams and channels, all on the phone; nothing connects anywhere.
+Answer the sample requests, write to a session, open the terminal. Sign out under **More ›
+Settings** to connect your own stack.
+
 # How do I check it worked?
 
 The app shows the **Inbox** tab. **More › Settings** shows the stack's address and either

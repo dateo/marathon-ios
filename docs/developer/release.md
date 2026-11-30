@@ -82,7 +82,7 @@ None of these files belong in the repository; `.gitignore` refuses `.p8`, `.p12`
 
 | Item | What to give |
 |---|---|
-| Sign-in for the reviewer | A stack the reviewer can reach, with an inbox token or an SSO account, in **App Review Information**. Without it the review stops: the app does nothing without a stack (guideline 2.1). |
+| Sign-in for the reviewer | No account is needed: in **App Review Information** write "Tap **Try the demo** on the sign-in screen". The demo (`Sources/Marathon/Core/DemoStack.swift`) runs every page on sample data on the phone, which guideline 2.1 accepts in place of a demo account. A stack of your own is not needed for review. |
 | Privacy policy URL | A public page saying the app collects no data; the address, token or session stay on the phone and go only to the user's own stack. |
 | App Privacy | Data Not Collected. |
 | Plain HTTP | `NSAllowsArbitraryLoads` is set because stacks are reached over a VPN by IP address. Say so in the review notes: the app connects only to a server its user enters. |

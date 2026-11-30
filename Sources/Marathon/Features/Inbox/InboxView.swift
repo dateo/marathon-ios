@@ -9,6 +9,12 @@ struct InboxView: View {
         let finished = model.items.filter { !$0.needsYou }
 
         List {
+            if model.config?.isDemo == true {
+                Banner(tone: .info, title: "This is the demo, with sample data.",
+                       message: "Answer the requests, open the agents, the terminal and the other tabs. Sign out under More › Settings to connect your stack.")
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowBackground(Color.clear)
+            }
             if let err = model.inboxError {
                 Banner(tone: .danger, title: "The stack does not answer.", message: err)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
