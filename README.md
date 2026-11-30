@@ -10,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-1f5fd1" alt="License: AGPL-3.0-only"></a>
   <img src="https://img.shields.io/badge/iOS-17%2B-1f5fd1" alt="iOS 17 or newer">
-  <img src="https://img.shields.io/badge/Swift-6.2-1f5fd1" alt="Swift 6.2">
+  <img src="https://img.shields.io/badge/Swift-6-1f5fd1" alt="Swift 6">
 </p>
 
 marathon for iOS is the native iPhone app for [marathon](https://github.com/dateo/marathon), the
@@ -96,7 +96,7 @@ walkthrough is in [Install the app with xtool](docs/how-to/install-the-app-with-
 |---|---|
 | A running [marathon](https://github.com/dateo/marathon) stack | everything the app shows; the app has no data of its own |
 | An iPhone with iOS 17 or newer | running the app |
-| [xtool](https://github.com/xtool-org/xtool) with a Swift 6.2 or newer toolchain, on Linux or macOS | building, signing and installing without Xcode |
+| [xtool](https://github.com/xtool-org/xtool) with a Swift 6 toolchain, on Linux or macOS | building, signing and installing without Xcode |
 | An Apple ID; for notifications a paid Apple Developer team | signing; the `aps-environment` entitlement |
 | A network path from the phone to the stack, best a VPN | the broker speaks plain HTTP |
 | A host worker on the stack (`stackctl serve` or stackctl open) | Containers, session resume and delete, MCP changes and the terminal |

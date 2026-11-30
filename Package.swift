@@ -10,8 +10,10 @@ let package = Package(
         .library(name: "Marathon", targets: ["Marathon"]),
     ],
     dependencies: [
-        // The terminal emulator for the agents' tmux (MIT). Needs Swift 6.2 or newer.
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.3"),
+        // The terminal emulator for the agents' tmux (MIT). Pinned to 1.2.5: later
+        // releases choose their sources with `#if os(Linux)` in the manifest, which
+        // drops the iOS view when xtool builds on Linux.
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.2.5"),
     ],
     targets: [
         .target(
