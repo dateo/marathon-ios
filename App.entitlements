@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push notifications through APNs. Needs a paid Apple Developer team.
+	     Development builds talk to the APNs sandbox; the app tells the broker which one. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>
