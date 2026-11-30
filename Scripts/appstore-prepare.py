@@ -6,10 +6,11 @@ checks what Xcode would have written (docs/developer/release.md):
    target (17.0) as the SDK in LC_BUILD_VERSION; set the real SDK version;
 2. the build keys Xcode adds to Info.plist (DTPlatformName, DTSDKName,
    DTXcode, …), read from the Xcode SDK xtool was set up with;
-3. the app icon in the sizes iOS and App Store Connect look for
-   (CFBundleIcons, CFBundleIconName), made from the 1024 × 1024 AppIcon.png.
+3. the app icon catalog (Assets.car) with its Info.plist keys; only Xcode's
+   actool can compile it, so the ci workflow makes it from AppIcon.png on
+   GitHub's macOS runner and it is kept in Release/app-icon-catalog.
 
-    python3 -I Scripts/appstore-prepare.py <Marathon.app> <xtool SDK bundle>
+    python3 -I Scripts/appstore-prepare.py <Marathon.app> <xtool SDK bundle> <icon catalog folder>
 
 Python standard library only.
 """
@@ -17,9 +18,9 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import struct
 import sys
-import zlib
 
 MIN_SDK = 26  # App Store Connect's minimum (error 90725)
 
@@ -162,119 +163,32 @@ def patch_macho(path, sdk):
 
 # --- 3. icons ---------------------------------------------------------------
 
-def read_png(path):
-    with open(path, "rb") as f:
-        data = f.read()
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
-        fail(f"{path} is not a PNG")
-    pos, idat, hdr = 8, b"", None
-    while pos < len(data):
-        n, kind = struct.unpack_from(">I4s", data, pos)
-        chunk = data[pos + 8:pos + 8 + n]
-        if kind == b"IHDR":
-            hdr = struct.unpack(">IIBBBBB", chunk)
-        elif kind == b"IDAT":
-            idat += chunk
-        pos += 12 + n
-    w, h, depth, ctype, _, _, interlace = hdr
-    if depth != 8 or ctype not in (2, 6) or interlace:
-        fail(f"{path}: expected an 8-bit RGB or RGBA PNG without interlacing")
-    bpp = 3 if ctype == 2 else 4
-    raw = zlib.decompress(idat)
-    stride = w * bpp
-    rows, prev = [], bytearray(stride)
-    for y in range(h):
-        ft = raw[y * (stride + 1)]
-        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        if ft == 1:
-            for i in range(bpp, stride):
-                line[i] = (line[i] + line[i - bpp]) & 0xFF
-        elif ft == 2:
-            for i in range(stride):
-                line[i] = (line[i] + prev[i]) & 0xFF
-        elif ft == 3:
-            for i in range(stride):
-                left = line[i - bpp] if i >= bpp else 0
-                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
-        elif ft == 4:
-            for i in range(stride):
-                a = line[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                c = prev[i - bpp] if i >= bpp else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pr = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
-                line[i] = (line[i] + pr) & 0xFF
-        rows.append(line)
-        prev = line
-    # Opaque RGB only: App Store icons must not have an alpha channel.
-    if bpp == 4:
-        rows = [bytearray(b for i in range(0, stride, 4) for b in r[i:i + 3]) for r in rows]
-    return w, h, rows
-
-
-def resize(w, h, rows, n):
-    """Area average to n × n (each output pixel averages its source block)."""
-    xs = [(i * w // n, max((i + 1) * w // n, i * w // n + 1)) for i in range(n)]
-    ys = [(i * h // n, max((i + 1) * h // n, i * h // n + 1)) for i in range(n)]
-    # horizontal pass: per source row, the sums of each output column
-    hsum = []
-    for r in rows:
-        out = []
-        for a, b in xs:
-            s0 = s1 = s2 = 0
-            for x in range(a, b):
-                s0 += r[3 * x]; s1 += r[3 * x + 1]; s2 += r[3 * x + 2]
-            out.append((s0, s1, s2, b - a))
-        hsum.append(out)
-    result = []
-    for a, b in ys:
-        line = bytearray()
-        for j in range(n):
-            s0 = s1 = s2 = cnt = 0
-            for y in range(a, b):
-                t = hsum[y][j]
-                s0 += t[0]; s1 += t[1]; s2 += t[2]; cnt += t[3]
-            line += bytes((s0 // cnt, s1 // cnt, s2 // cnt))
-        result.append(line)
-    return result
-
-
-def write_png(path, n, rows):
-    raw = b"".join(b"\0" + bytes(r) for r in rows)
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
-
-
-# name, point size, scale; iPhone and iPad home screen icons
-ICONS = [("AppIcon60x60@2x.png", 120), ("AppIcon60x60@3x.png", 180),
-         ("AppIcon76x76@2x~ipad.png", 152), ("AppIcon83.5x83.5@2x~ipad.png", 167)]
-
-
-def icons(app, info):
-    src = os.path.join(app, "AppIcon.png")
-    if not os.path.exists(src):
-        fail(f"{src} is missing (xtool.yml iconPath)")
-    w, h, rows = read_png(src)
-    if (w, h) != (1024, 1024):
-        fail(f"AppIcon.png is {w} × {h}, not 1024 × 1024")
-    for name, n in ICONS:
-        write_png(os.path.join(app, name), n, resize(w, h, rows, n))
-    info["CFBundleIcons"] = {"CFBundlePrimaryIcon": {
-        "CFBundleIconFiles": ["AppIcon60x60"], "CFBundleIconName": "AppIcon"}}
-    info["CFBundleIcons~ipad"] = {"CFBundlePrimaryIcon": {
-        "CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5"], "CFBundleIconName": "AppIcon"}}
+def icons(app, info, catalog):
+    """The icon catalog actool compiled on CI (artifact app-icon-catalog):
+    Assets.car, the loose icon PNGs, and the Info.plist keys naming them."""
+    car = os.path.join(catalog, "Assets.car")
+    partial = os.path.join(catalog, "partial.plist")
+    if not (os.path.isfile(car) and os.path.isfile(partial)):
+        fail(f"no icon catalog in {catalog}: see docs/developer/release.md, "
+             "When the app icon changes")
+    for name in os.listdir(catalog):
+        if name == "Assets.car" or name.endswith(".png"):
+            shutil.copyfile(os.path.join(catalog, name), os.path.join(app, name))
+    keys = read_plist(partial)
+    if "CFBundleIcons" not in keys:
+        fail(f"{partial} names no CFBundleIcons")
+    info.update(keys)
     info.pop("CFBundleIconFile", None)
+    stale = os.path.join(app, "AppIcon.png")
+    if os.path.exists(stale):
+        os.remove(stale)
+    return sorted(n for n in os.listdir(catalog) if n.endswith(".png"))
 
 
 def main():
-    if len(sys.argv) != 3:
-        fail("usage: appstore-prepare.py <Marathon.app> <xtool SDK bundle>")
-    app, bundle = sys.argv[1], sys.argv[2]
+    if len(sys.argv) != 4:
+        fail("usage: appstore-prepare.py <Marathon.app> <xtool SDK bundle> <icon catalog folder>")
+    app, bundle, catalog = sys.argv[1:4]
     version, keys = build_keys(bundle)
 
     sdk, patched = encode_version(version), 0
@@ -289,11 +203,11 @@ def main():
     info_path = os.path.join(app, "Info.plist")
     info = read_plist(info_path)
     info.update(keys)
-    icons(app, info)
+    pngs = icons(app, info, catalog)
     with open(info_path, "wb") as f:
         plistlib.dump(info, f)
     print(f"release: iOS {version} SDK ({keys['DTSDKBuild']}), Xcode {keys['DTXcode']} ({keys['DTXcodeBuild']}); "
-          f"{patched} binary slice(s) marked; icons {', '.join(str(n) for _, n in ICONS)} px")
+          f"{patched} binary slice(s) marked; icon catalog with {', '.join(pngs) or 'no loose PNGs'}")
 
 
 if __name__ == "__main__":
