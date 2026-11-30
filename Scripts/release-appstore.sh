@@ -29,6 +29,9 @@ cd "$root"
 : "${DIST_P12:?path to the Apple Distribution certificate (.p12)}"
 : "${DIST_P12_PASSWORD_FILE:?path to a file holding the .p12 password}"
 : "${PROFILE:?path to the App Store provisioning profile (.mobileprovision)}"
+for f in "$DIST_P12" "$DIST_P12_PASSWORD_FILE" "$PROFILE"; do
+	[[ -f "$f" ]] || { echo "release: $f does not exist (see docs/developer/release.md, Before you start)" >&2; exit 1; }
+done
 transporter=${TRANSPORTER:-/usr/local/itms/bin/iTMSTransporter}
 for tool in xtool rcodesign openssl python3 unzip zip; do
 	command -v "$tool" >/dev/null || { echo "release: $tool is not installed" >&2; exit 1; }
@@ -50,7 +53,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # The profile: an App Store profile of this bundle ID, its team for the entitlements.
-openssl smime -inform der -verify -noverify -in "$PROFILE" -out "$work/profile.plist" 2>/dev/null
+# A profile is a signed CMS message around a plist; `cms` reads it with
+# OpenSSL 3, `smime` with older versions.
+if ! openssl cms -verify -inform DER -noverify -in "$PROFILE" -out "$work/profile.plist" 2>"$work/openssl.err" &&
+	! openssl smime -verify -inform DER -noverify -in "$PROFILE" -out "$work/profile.plist" 2>>"$work/openssl.err"; then
+	echo "release: $PROFILE is not a provisioning profile openssl can read:" >&2
+	cat "$work/openssl.err" >&2
+	exit 1
+fi
+echo "release: profile read"
 python3 -I - "$work/profile.plist" <<'PY'
 import plistlib, sys
 p = plistlib.load(open(sys.argv[1], "rb"))
