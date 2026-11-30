@@ -8,3 +8,8 @@ xtool/
 # Toolchain downloads
 swiftly-*.tar.gz
 __pycache__/
+
+# Keys and signing material never belong here (APNs keys live on the stack's host).
+*.p8
+*.p12
+*.mobileprovision

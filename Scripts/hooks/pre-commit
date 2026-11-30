@@ -1,0 +1,40 @@
+#!/bin/sh
+# Rejects staged changes that add tooling attribution or name the tooling:
+# trailers, generator notes and the tool's name in added lines. Lines that
+# already exist (the broker's API field names) are not checked.
+#
+# Activate once per clone:  git config core.hooksPath Scripts/hooks  (make hooks)
+set -eu
+
+pattern='co-authored-by|generated with|claude|anthropic'
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+# Only lines this commit adds are checked, so touching a file that already
+# contains a match does not block unrelated work. The hooks themselves have to
+# spell the pattern out and are exempt.
+hits=$(git diff --cached --no-color --unified=0 --diff-filter=ACMR -- . ':(exclude)Scripts/hooks' ':(exclude)LICENSE' |
+	awk '/^\+\+\+ /{file=substr($0,7); next} /^\+/{print file": "substr($0,2)}' |
+	grep -iE "$pattern" || true)
+if [ -n "$hits" ]; then
+	echo "pre-commit: staged changes match /$pattern/i:" >&2
+	echo "$hits" >&2
+	exit 1
+fi
+
+# No secrets in Git (OpenSSF OSPS-BR-07.01). CI scans the whole history with
+# gitleaks; this catches the common cases before they are committed at all.
+envs=$(git diff --cached --name-only --diff-filter=ACR | grep -E '(^|/)\.env(\..*)?$' | grep -v '\.example$' || true)
+if [ -n "$envs" ]; then
+	echo "pre-commit: refusing to commit environment files: $envs" >&2
+	exit 1
+fi
+secrets='-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|glpat-[A-Za-z0-9_-]{20}|sk-ant-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}'
+hits=$(git diff --cached --no-color --unified=0 --diff-filter=ACMR -- . ':(exclude)Scripts/hooks' |
+	awk '/^\+\+\+ /{file=substr($0,7); next} /^\+/{print file}' | sort -u |
+	while read -r f; do git diff --cached --no-color --unified=0 -- "$f" | grep '^+' | grep -qE -- "$secrets" && echo "$f"; done || true)
+if [ -n "$hits" ]; then
+	echo "pre-commit: staged lines look like a key or token in: $hits" >&2
+	echo "Keep keys out of the repository (an APNs .p8 belongs on the stack's host). If this is a false positive, change the test value." >&2
+	exit 1
+fi

@@ -31,18 +31,24 @@ on `main`; the issue is closed with a link to the change.
 ## Making a change
 
 1. Fork the repository and create a branch from `main`.
-2. Make the change. Follow the [conventions](docs/developer/conventions.md) and, for the
+2. Install the commit hooks once: `make hooks`. They reject tooling attribution in commit
+   messages and added lines, environment files, and lines that look like keys or tokens.
+3. Make the change. Follow the [conventions](docs/developer/conventions.md) and, for the
    interface, [Design](docs/developer/design.md). The
    [developer guide](docs/developer/developer-guide.md) explains the parts of the app.
-3. Build it and try it on a phone, against a test broker rather than your real stack:
+4. Build it and try it on a phone, against a test broker rather than your real stack:
 
    ```bash
    xtool dev build    # compile
    xtool dev          # build, sign and install on the connected iPhone
    ```
 
-4. Update the docs in `docs/` when behaviour changes, and add a line to `docs/log.md`.
-5. Open a pull request against `main`. Describe what changes for the user and how you tested it.
+5. Update the docs in `docs/` when behaviour changes, and add a line to `docs/log.md`.
+6. Open a pull request against `main`. Describe what changes for the user and how you tested it.
+
+`main` is protected: every change arrives through a pull request, and CI must pass (the commit
+message check, the secret scan, no build output in Git, the scripts, and the iOS build) before a
+maintainer merges it. See [OpenSSF Baseline Level 1](docs/developer/openssf-baseline.md).
 
 Commit messages describe the change in plain words (`fix: …`, `feat: …`, `docs: …`), with no
 tooling attribution or trailers; we keep the history readable and do not rewrite `main`.

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Rejects commit messages that carry tooling attribution or name the tooling.
+# Messages describe the change and nothing else.
+#
+# Activate once per clone:  git config core.hooksPath Scripts/hooks  (make hooks)
+set -eu
+
+pattern='co-authored-by|generated with|claude|anthropic'
+
+# Comment lines are stripped by git before the commit is recorded.
+if grep -v '^#' "$1" | grep -inE "$pattern" >&2; then
+	echo >&2
+	echo "commit-msg: message rejected, it matches /$pattern/i (lines above)." >&2
+	exit 1
+fi

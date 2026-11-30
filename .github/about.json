@@ -1,0 +1,23 @@
+{
+  "description": "The iPhone app for marathon: answer your coding agents' inbox from the phone, with push notifications you can answer, single sign-on, the agents' terminal, teams, sessions and usage. Native SwiftUI in the dateo design, built with xtool. AGPL-3.0.",
+  "homepage": "https://github.com/dateo/marathon-ios#readme",
+  "topics": [
+    "ios",
+    "iphone",
+    "swift",
+    "swiftui",
+    "xtool",
+    "coding-agents",
+    "ai-agents",
+    "human-in-the-loop",
+    "push-notifications",
+    "apns",
+    "oidc",
+    "a2ui",
+    "self-hosted",
+    "mobile-first",
+    "developer-tools",
+    "openssf-baseline",
+    "agpl"
+  ]
+}

@@ -8,7 +8,9 @@
 <p align="center"><strong>Answer your agents from your iPhone, even from the lock screen.</strong></p>
 
 <p align="center">
+  <a href="https://github.com/dateo/marathon-ios/actions/workflows/ci.yml"><img src="https://github.com/dateo/marathon-ios/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-1f5fd1" alt="License: AGPL-3.0-only"></a>
+  <a href="docs/developer/openssf-baseline.md"><img src="https://img.shields.io/badge/OpenSSF%20Baseline-Level%201-1f5fd1" alt="OpenSSF Baseline Level 1"></a>
   <img src="https://img.shields.io/badge/iOS-17%2B-1f5fd1" alt="iOS 17 or newer">
   <img src="https://img.shields.io/badge/Swift-6-1f5fd1" alt="Swift 6">
 </p>

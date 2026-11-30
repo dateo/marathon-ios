@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/dateo/marathon-ios/security/advisories/new
+    about: Report security problems privately, not as an issue.
+  - name: A problem with the stack (broker, web UI, stackctl)
+    url: https://github.com/dateo/marathon/issues
+    about: The app only talks to the stack; problems of the stack itself go to marathon.
+  - name: How to contribute
+    url: https://github.com/dateo/marathon-ios/blob/main/CONTRIBUTING.md
+    about: Where to ask, how to report a bug and how a change gets in.

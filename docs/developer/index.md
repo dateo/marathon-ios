@@ -6,4 +6,5 @@ Building, changing and designing the app's own code.
 * [Repository layout](repository-layout.md) - What lives where in the repository: the Swift package, the xtool files, the sources by folder, the scripts and the docs.
 * [Conventions](conventions.md) - The rules the app's code and docs follow: the dateo Design System through Theme tokens, IBM Plex and Lucide, no SF Symbols, wording and state words, security rules, commit messages and the documentation format.
 * [Design](design.md) - How the app applies the dateo Design System: the marathon mark and its files, sizes and colours, tokens, type, the LoginPage, the ConversationThread, the tab order and the components.
+* [OpenSSF Baseline Level 1](openssf-baseline.md) - How the app meets each Level 1 control of the OpenSSF Security Baseline: the ruleset, CI, secret scanning, documentation, licence and security contact, and the GitHub settings Scripts/github-settings.sh applies.
 * [Assets](assets.md) - How the marathon mark, the Lucide icons and the app icon are generated from marathon's brand masters and lucide-react with generate_assets.py and render_app_icon.sh.
