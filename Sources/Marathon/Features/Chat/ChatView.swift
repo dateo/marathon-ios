@@ -1,0 +1,343 @@
+import SwiftUI
+
+/// A session's conversation (dateo ConversationThread): your messages as brand
+/// bubbles, answers as full-width documents, the steps an agent took as one
+/// collapsed trace line, and the prompt card. A message is typed into the
+/// running session, or resumes an ended one.
+struct ChatView: View {
+    @Environment(AppModel.self) private var model
+    let agent: String
+    let session: String
+    var title: String
+    var canStop: Bool = false
+
+    @State private var entries: [ChatEntry] = []
+    @State private var cursor: Int64 = 0
+    @State private var more = false
+    @State private var error: String?
+    @State private var draft = ""
+    @State private var sending = false
+    @State private var loaded = false
+    @FocusState private var composing: Bool
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Theme.space(5)) {
+                    if more { MarkerLine(text: "Earlier messages are not shown") }
+                    ForEach(Self.turns(entries)) { turn in
+                        TurnView(turn: turn)
+                    }
+                    if loaded, entries.isEmpty {
+                        EmptyState(icon: .messagesSquare, title: "No messages yet",
+                                   message: "Write the first prompt for \(agent) below.")
+                    }
+                    Color.clear.frame(height: 1).id("bottom")
+                }
+                .padding(Theme.space(4))
+            }
+            .defaultScrollAnchor(.bottom)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: entries.count) { _, _ in
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+        }
+        .background(Theme.bgPage)
+        .overlay { if !loaded { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) } }
+        .safeAreaInset(edge: .top) { waitingBanner }
+        .safeAreaInset(edge: .bottom) { composer }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(title).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
+                    HStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
+                        Text(agent).font(.captionText).foregroundStyle(Theme.navFg)
+                    }
+                }
+            }
+        }
+        .dateoScreen()
+        .polling(every: 3) { await load() }
+    }
+
+    /// A request of this session waits in the inbox: one tap to answer it.
+    @ViewBuilder private var waitingBanner: some View {
+        if let item = model.items.first(where: { $0.sessionId == session }) {
+            let b = item.badge
+            NavigationLink { InboxItemView(itemId: item.id) } label: {
+                HStack(spacing: Theme.space(2)) {
+                    StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
+                    Text(item.summary).font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
+                    Spacer(minLength: 0)
+                    IconView(.chevronRight, size: 16).foregroundStyle(Theme.fgMuted)
+                }
+                .padding(.horizontal, Theme.space(4))
+                .frame(minHeight: Theme.targetTouch)
+                .background(b.tone.soft)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// The prompt card: `bg-surface`, `control-border`, `radius-lg`; Send or Stop at the end.
+    private var composer: some View {
+        VStack(spacing: Theme.space(2)) {
+            if let error { Banner(tone: .danger, title: "Not sent.", message: error) }
+            HStack(alignment: .bottom, spacing: Theme.space(2)) {
+                TextField("Message \(agent)…", text: $draft, axis: .vertical)
+                    .font(.bodyText)
+                    .lineLimit(1...8)
+                    .focused($composing)
+                    .padding(.vertical, 10)
+                if canStop {
+                    Button { Task { await stop() } } label: { IconView(.square, size: 16).frame(width: 36, height: 36) }
+                        .foregroundStyle(Theme.danger)
+                        .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.danger, lineWidth: 1))
+                        .accessibilityLabel("Stop")
+                }
+                Button { Task { await send() } } label: {
+                    IconView(sending ? .loaderCircle : .arrowUp, size: 18, spinning: sending)
+                        .frame(width: 36, height: 36)
+                        .foregroundStyle(Theme.brandInk)
+                        .background(Theme.brand, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+                }
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sending)
+                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+                .accessibilityLabel("Send")
+            }
+            .padding(.leading, Theme.space(3)).padding(.trailing, Theme.space(2)).padding(.vertical, 4)
+            .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusLg))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg)
+                .stroke(composing ? Theme.brand : Theme.controlBorder, lineWidth: composing ? 2 : 1))
+        }
+        .padding(.horizontal, Theme.space(4)).padding(.vertical, Theme.space(2))
+        .background(Theme.bgPage)
+    }
+
+    private func load() async {
+        guard let client = model.client, !session.isEmpty else { return }
+        do {
+            let r = try await client.get("/api/chat", query: ["agent": agent, "session": session, "cursor": String(cursor)],
+                                         as: ChatResponse.self)
+            if cursor == 0 || r.reset == true {
+                entries = r.entries
+                more = r.more ?? false
+            } else if !r.entries.isEmpty {
+                entries.append(contentsOf: r.entries)
+            }
+            cursor = r.cursor
+            error = nil
+        } catch {
+            if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
+            self.error = error.localizedDescription
+        }
+        loaded = true
+    }
+
+    private func send() async {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let client = model.client else { return }
+        sending = true
+        defer { sending = false }
+        do {
+            try await client.post("/api/chat/send", ["agent": agent, "session": session, "text": text])
+            draft = ""
+            Haptics.success()
+            await load()
+        } catch {
+            self.error = error.localizedDescription
+            Haptics.error()
+        }
+    }
+
+    private func stop() async {
+        do {
+            try await model.client?.post("/api/chat/interrupt", ["agent": agent, "session": session])
+            Haptics.success()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    // MARK: Turns, as the web UI groups them (Chat.jsx turnsOf)
+
+    struct Step: Identifiable, Hashable {
+        var tool: ChatEntry
+        var result: ChatEntry?
+        var id: String { tool.id }
+    }
+
+    enum Part: Hashable {
+        case text(ChatEntry)
+        case steps([Step])
+    }
+
+    struct Turn: Identifiable, Hashable {
+        var id: String
+        var kind: String // user | marker | answer
+        var text: String = ""
+        var parts: [Part] = []
+        var model: String?
+        var tokensIn: Int64 = 0
+        var tokensOut: Int64 = 0
+    }
+
+    static func turns(_ entries: [ChatEntry]) -> [Turn] {
+        var out: [Turn] = []
+        var answer: Turn?
+        var results: [String: ChatEntry] = [:]
+        for e in entries where e.kind == "result" { if let t = e.tool { results[t] = e } }
+
+        func close() { if let a = answer { out.append(a) }; answer = nil }
+
+        for e in entries {
+            switch e.kind {
+            case "user", "marker":
+                close()
+                out.append(Turn(id: e.id, kind: e.kind, text: e.text ?? ""))
+            case "result":
+                continue
+            default:
+                if answer == nil { answer = Turn(id: "a-" + e.id, kind: "answer") }
+                if let m = e.model { answer!.model = m }
+                answer!.tokensIn += e.usage?.`in` ?? 0
+                answer!.tokensOut += e.usage?.out ?? 0
+                if e.kind == "tool" {
+                    let step = Step(tool: e, result: results[e.id])
+                    if case .steps(var s)? = answer!.parts.last {
+                        s.append(step)
+                        answer!.parts[answer!.parts.count - 1] = .steps(s)
+                    } else {
+                        answer!.parts.append(.steps([step]))
+                    }
+                } else if let t = e.text, !t.isEmpty {
+                    answer!.parts.append(.text(e))
+                }
+            }
+        }
+        close()
+        return out
+    }
+}
+
+/// A line that is nobody's message, between two hairlines.
+private struct MarkerLine: View {
+    var text: String
+    var body: some View {
+        HStack(spacing: Theme.space(3)) {
+            Rectangle().fill(Theme.border).frame(height: 1)
+            Text(text).font(.captionText).foregroundStyle(Theme.fgSubtle).multilineTextAlignment(.center)
+            Rectangle().fill(Theme.border).frame(height: 1)
+        }
+    }
+}
+
+private struct TurnView: View {
+    var turn: ChatView.Turn
+    @State private var details = false
+
+    var body: some View {
+        switch turn.kind {
+        case "user":
+            HStack {
+                Spacer(minLength: 48)
+                Text(turn.text)
+                    .font(.bodyText)
+                    .foregroundStyle(Theme.brandInk)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, Theme.space(3)).padding(.vertical, Theme.space(2) + 2)
+                    .background(Theme.brand, in: UnevenRoundedRectangle(
+                        topLeadingRadius: Theme.radiusLg, bottomLeadingRadius: Theme.radiusLg,
+                        bottomTrailingRadius: Theme.radiusSm, topTrailingRadius: Theme.radiusLg))
+            }
+        case "marker":
+            MarkerLine(text: turn.text)
+        default:
+            VStack(alignment: .leading, spacing: Theme.space(3)) {
+                ForEach(Array(turn.parts.enumerated()), id: \.offset) { _, part in
+                    switch part {
+                    case .text(let e): MarkdownText(e.text ?? "")
+                    case .steps(let steps): StepsView(steps: steps)
+                    }
+                }
+                if let m = turn.model {
+                    Button { details.toggle() } label: {
+                        HStack(spacing: 4) {
+                            IconView(details ? .chevronDown : .chevronRight, size: 14)
+                            Text("Details").font(.captionText)
+                        }
+                        .foregroundStyle(Theme.fgSubtle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(.isButton)
+                    if details {
+                        Text("\(m) · \(Format.number(Double(turn.tokensIn + turn.tokensOut))) tokens (\(Format.number(Double(turn.tokensIn))) in · \(Format.number(Double(turn.tokensOut))) out)")
+                            .font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The steps an agent took, said in words: one collapsed trace line; open, each
+/// step with its state and, as details, the tool's input and output.
+private struct StepsView: View {
+    var steps: [ChatView.Step]
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.space(2)) {
+            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
+                HStack(spacing: Theme.space(2)) {
+                    stateIcon(steps.last!)
+                    Text(summary).font(.tableText).foregroundStyle(Theme.fgMuted).lineLimit(1)
+                    IconView(open ? .chevronDown : .chevronRight, size: 14).foregroundStyle(Theme.fgSubtle)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+
+            if open {
+                VStack(alignment: .leading, spacing: Theme.space(3)) {
+                    ForEach(steps) { s in
+                        VStack(alignment: .leading, spacing: Theme.space(1)) {
+                            HStack(spacing: Theme.space(2)) {
+                                stateIcon(s)
+                                Text(s.tool.title ?? s.tool.name ?? "Step").font(.tableText).foregroundStyle(Theme.fg)
+                            }
+                            if let r = s.result, r.error == true {
+                                Text("This step did not succeed.").font(.captionText).foregroundStyle(Theme.danger)
+                            }
+                            if let d = s.tool.detail, !d.isEmpty { CodeBlock(code: d, language: s.tool.name ?? "") }
+                            if let r = s.result?.text, !r.isEmpty { CodeBlock(code: r, language: "output") }
+                        }
+                    }
+                }
+                .padding(.leading, Theme.space(3))
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.border).frame(width: 1) }
+            }
+        }
+    }
+
+    private var summary: String {
+        let titles = steps.compactMap { $0.tool.title ?? $0.tool.name }
+        if titles.count <= 2 { return titles.joined(separator: " · ") }
+        return "\(titles.count) steps · " + (titles.last ?? "")
+    }
+
+    @ViewBuilder private func stateIcon(_ s: ChatView.Step) -> some View {
+        if let r = s.result {
+            if r.error == true { IconView(.triangleAlert, size: 16).foregroundStyle(Theme.danger) }
+            else { IconView(.check, size: 16).foregroundStyle(Theme.success) }
+        } else {
+            IconView(.loaderCircle, size: 16, spinning: true).foregroundStyle(Theme.brand)
+        }
+    }
+}
