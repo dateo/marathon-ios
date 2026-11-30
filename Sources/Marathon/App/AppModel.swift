@@ -1,0 +1,119 @@
+import Foundation
+import Observation
+import UserNotifications
+
+enum Tab: Hashable { case inbox, agents, sessions, usage, more }
+
+/// App-wide state: the broker connection, the live inbox, and where a tapped
+/// notification should lead.
+@MainActor
+@Observable
+final class AppModel {
+    static let shared = AppModel()
+
+    private(set) var config: BrokerConfig?
+    private(set) var client: BrokerClient?
+
+    var items: [InboxItem] = []
+    private(set) var inboxVersion: Int64 = 0
+    var inboxError: String?
+    private(set) var inboxLoaded = false
+
+    var tab: Tab = .inbox
+    /// The Inbox tab's navigation: a tapped notification opens its request.
+    var inboxPath: [String] = []
+
+    let push = PushManager()
+
+    private init() {
+        if let c = Keychain.load() { use(c) }
+    }
+
+    private func use(_ c: BrokerConfig) {
+        config = c
+        client = BrokerClient(config: c)
+    }
+
+    // MARK: Sign-in
+
+    /// Checks the address and token against the broker, then keeps them.
+    func signIn(_ c: BrokerConfig) async throws {
+        let probe = BrokerClient(config: c)
+        _ = try await probe.data("GET", "/api/session")
+        Keychain.save(c)
+        use(c)
+        items = []
+        inboxVersion = 0
+        inboxLoaded = false
+        await push.enable()
+    }
+
+    func signOut() async {
+        await push.unregister()
+        Keychain.delete()
+        config = nil
+        client = nil
+        items = []
+        inboxVersion = 0
+        inboxLoaded = false
+        try? await UNUserNotificationCenter.current().setBadgeCount(0)
+    }
+
+    // MARK: Inbox
+
+    /// Long-polls the inbox while the app is in the foreground (`/api/inbox?since=&wait=`).
+    func runInbox() async {
+        while !Task.isCancelled, let client {
+            do {
+                let r = try await client.inbox(since: inboxVersion, wait: 50)
+                apply(r)
+                inboxError = nil
+            } catch is CancellationError {
+                return
+            } catch let e as URLError where e.code == .cancelled {
+                return
+            } catch {
+                inboxError = error.localizedDescription
+                if (error as? BrokerError)?.isUnauthorized == true { return }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    func refreshInbox() async {
+        guard let client else { return }
+        do {
+            apply(try await client.inbox())
+            inboxError = nil
+        } catch {
+            inboxError = error.localizedDescription
+        }
+    }
+
+    private func apply(_ r: InboxResponse) {
+        inboxVersion = r.version
+        items = r.items.sorted { $0.created > $1.created }
+        inboxLoaded = true
+        Task { await syncNotifications() }
+    }
+
+    func item(_ id: String) -> InboxItem? { items.first { $0.id == id } }
+
+    /// Badge = open requests; notifications of requests answered elsewhere go away.
+    private func syncNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        try? await center.setBadgeCount(items.count)
+        let open = Set(items.map(\.id))
+        let stale = await center.deliveredNotifications()
+            .filter { n in (n.request.content.userInfo["itemId"] as? String).map { !open.contains($0) } ?? false }
+            .map(\.request.identifier)
+        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+    }
+
+    /// Sends an inbox item's action and refreshes the inbox.
+    func act(on itemId: String, button: A2UISurface.Button, context: JSONValue) async throws {
+        guard let client else { return }
+        try await client.action(name: button.event, surfaceId: itemId, sourceComponentId: button.id, context: context)
+        await refreshInbox()
+    }
+}

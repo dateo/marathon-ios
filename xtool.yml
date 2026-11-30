@@ -1,0 +1,6 @@
+version: 1
+# Must match BROKER_APNS_TOPIC on the broker (or the app sends it when it registers).
+bundleID: com.dateo.marathon
+product: Marathon
+infoPath: Info.plist
+entitlementsPath: App.entitlements

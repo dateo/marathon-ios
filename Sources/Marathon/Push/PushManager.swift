@@ -1,0 +1,117 @@
+import Foundation
+import Observation
+import UIKit
+import UserNotifications
+
+/// Registers the device with APNs and the broker (`/api/push/register`), and
+/// defines the notification actions.
+@MainActor
+@Observable
+final class PushManager {
+    enum State: Equatable {
+        case unknown
+        case denied
+        case registering
+        case registered
+        case failed(String)
+    }
+
+    private(set) var state: State = .unknown
+    private(set) var deviceToken: String?
+    private(set) var authorization: UNAuthorizationStatus = .notDetermined
+
+    static let permissionCategory = "MARATHON_PERMISSION"
+    static let idleCategory = "MARATHON_IDLE"
+    static let allowAction = "ALLOW"
+    static let denyAction = "DENY"
+    static let replyAction = "REPLY"
+
+    func registerCategories() {
+        let allow = UNNotificationAction(identifier: Self.allowAction, title: "Allow",
+                                         options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "checkmark"))
+        let deny = UNNotificationAction(identifier: Self.denyAction, title: "Deny",
+                                        options: [.authenticationRequired, .destructive], icon: UNNotificationActionIcon(systemImageName: "xmark"))
+        let reply = UNTextInputNotificationAction(identifier: Self.replyAction, title: "Reply",
+                                                  options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
+                                                  textInputButtonTitle: "Send", textInputPlaceholder: "Next prompt for Claude…")
+        let categories: Set<UNNotificationCategory> = [
+            UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.idleCategory, actions: [reply], intentIdentifiers: []),
+        ]
+        UNUserNotificationCenter.current().setNotificationCategories(categories)
+    }
+
+    func refreshAuthorization() async {
+        authorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        if authorization == .denied { state = .denied }
+    }
+
+    /// Asks for permission (once) and registers for remote notifications.
+    func enable() async {
+        let center = UNUserNotificationCenter.current()
+        do {
+            let granted = try await center.requestAuthorization(options: [.alert, .badge, .sound])
+            await refreshAuthorization()
+            guard granted else { state = .denied; return }
+        } catch {
+            state = .failed(error.localizedDescription)
+            return
+        }
+        state = .registering
+        UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    // Called by the app delegate.
+    func didRegister(token: Data) async {
+        let hex = token.map { String(format: "%02x", $0) }.joined()
+        deviceToken = hex
+        guard let client = AppModel.shared.client else { return }
+        let body: JSONValue = [
+            "token": .string(hex),
+            "environment": .string(Self.apsEnvironment),
+            "device": .string(UIDevice.current.name),
+            "topic": .string(Bundle.main.bundleIdentifier ?? ""),
+        ]
+        do {
+            try await client.post("/api/push/register", body)
+            state = .registered
+        } catch {
+            state = .failed("The broker did not take the device: \(error.localizedDescription)")
+        }
+    }
+
+    func didFail(_ error: Error) {
+        state = .failed("APNs registration failed: \(error.localizedDescription)")
+    }
+
+    func unregister() async {
+        guard let token = deviceToken, let client = AppModel.shared.client else { return }
+        _ = try? await client.post("/api/push/unregister", ["token": JSONValue.string(token)])
+        state = .unknown
+    }
+
+    func sendTest() async throws -> String {
+        guard let client = AppModel.shared.client else { return "" }
+        var body: JSONValue = [:]
+        if let t = deviceToken { body = ["token": .string(t)] }
+        let r = try await client.post("/api/push/test", body)
+        let results = r["results"]?.array ?? []
+        if results.isEmpty { return "No device is registered with the broker." }
+        return results.map { res in
+            res["ok"]?.bool == true ? "Sent." : "Failed: \(res["reason"]?.string ?? "status \(res["status"]?.string ?? "?")")"
+        }.joined(separator: "\n")
+    }
+
+    /// `development` or `production`, from the provisioning profile the app was
+    /// signed with (xtool development builds use the APNs sandbox).
+    static let apsEnvironment: String = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let text = String(data: data, encoding: .isoLatin1),
+              let key = text.range(of: "<key>aps-environment</key>"),
+              let open = text.range(of: "<string>", range: key.upperBound..<text.endIndex),
+              let close = text.range(of: "</string>", range: open.upperBound..<text.endIndex)
+        else { return "development" }
+        return String(text[open.upperBound..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }()
+}
