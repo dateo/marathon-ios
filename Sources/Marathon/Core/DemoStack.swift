@@ -16,19 +16,23 @@ actor DemoStack {
     private var localModel = "qwen3-coder-30b"
     private let started = Date()
 
-    private init() { build() }
+    /// Built on the first request (an actor's initializer cannot call its methods).
+    private var built = false
+
+    private init() {}
 
     /// Back to the first state (on sign-out).
     func reset() {
         version = 1
         titles = [:]
         localModel = "qwen3-coder-30b"
-        build()
+        built = false
     }
 
     // MARK: Answers
 
     func answer(_ method: String, _ path: String, query: [String: String], body: Data?) async throws -> Data {
+        if !built { build(); built = true }
         let input = body.flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) } ?? .null
         switch (method, path) {
         case ("GET", "/api/session"): return Data()

@@ -170,7 +170,7 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
         task.sendPing { [weak self] error in
             Task { @MainActor in
                 guard let self, self.socket === task else { return }
-                if error == nil, self.state == .connecting { self.state = .open; self.view?.becomeFirstResponder() }
+                if error == nil, self.state == .connecting { self.state = .open; _ = self.view?.becomeFirstResponder() }
             }
         }
     }
@@ -181,7 +181,7 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
                 guard let self, self.socket === task else { return }
                 switch result {
                 case .success(let message):
-                    if self.state != .open { self.state = .open; self.view?.becomeFirstResponder() }
+                    if self.state != .open { self.state = .open; _ = self.view?.becomeFirstResponder() }
                     if case .data(let d) = message { self.view?.feed(byteArray: ArraySlice([UInt8](d))) }
                     self.receive(task)
                 case .failure:
@@ -245,7 +245,7 @@ final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
             "> ",
         ].joined(separator: "\r\n")
         view?.feed(text: screen)
-        view?.becomeFirstResponder()
+        _ = view?.becomeFirstResponder()
     }
 
     private func demoType(_ bytes: [UInt8]) {

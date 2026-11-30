@@ -102,8 +102,17 @@ if info.get("CFBundleIdentifier") != "com.dateo.marathon":
 PY
 
 echo "release: signing for the App Store (team ${team})"
+# rcodesign cannot read the AES-encrypted .p12 that OpenSSL 3 writes by
+# default, so openssl unpacks it (any format) into the private work folder,
+# which is removed when the script ends.
+umask 077
+if ! openssl pkcs12 -in "$DIST_P12" -passin file:"$DIST_P12_PASSWORD_FILE" -nodes -out "$work/signing.pem" 2>"$work/openssl.err"; then
+	echo "release: cannot open $DIST_P12 with the password in $DIST_P12_PASSWORD_FILE:" >&2
+	cat "$work/openssl.err" >&2
+	exit 1
+fi
 rcodesign sign \
-	--p12-file "$DIST_P12" --p12-password-file "$DIST_P12_PASSWORD_FILE" \
+	--pem-file "$work/signing.pem" \
 	--entitlements-xml-file "$work/entitlements.plist" \
 	"$app"
 

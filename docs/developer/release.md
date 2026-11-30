@@ -242,6 +242,8 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 | "the profile is for …" | The profile is for another App ID (for example `XTL-…`) or team | Step 6 with App ID `com.dateo.marathon` |
 | "this is a development or ad hoc profile" | Wrong profile type | Step 6, type **App Store Connect** |
 | "the profile has no production push" | The App ID lacks Push Notifications, or the profile is older than that | Tick Push Notifications (step 2), then regenerate the profile |
+| `Error: incorrect password given when decrypting PFX data` | rcodesign cannot read the AES-encrypted `.p12` OpenSSL 3 writes; scripts from before this fix passed it on | Update the checkout (`git pull`); the script now unpacks the `.p12` with openssl first. Nothing to redo |
+| `release: cannot open … with the password in …` | The password file does not belong to this `.p12` | Make the `.p12` again with the same password file (step 5) |
 | `xtool: Failed to obtain Swift version` | Swift is not on the `PATH` in this terminal | `. ~/.local/share/swiftly/env.sh` |
 | Transporter: "bundle version must be higher" | The build number was used before | Raise `CFBundleVersion` |
 | Transporter: authentication fails | Wrong IDs, or the key is not where Transporter looks | Check both IDs and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
