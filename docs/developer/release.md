@@ -23,6 +23,8 @@ uploads it with Transporter. No Mac and no CI runner are needed; the signing mat
 your machine.
 
 The guide has two parts: **Part 1** once per team (about 20 minutes), **Part 2** for every release.
+The texts for the store listing are ready to paste in [App Store listing](app-store-listing.md);
+the privacy policy the listing links to is [docs/privacy-policy.md](../privacy-policy.md).
 
 # Before you start
 
@@ -64,6 +66,7 @@ rcodesign --version          # apple-codesign 0.29.0
 ```
 
 If `rcodesign` is not found, add `~/.local/bin` to the `PATH`: `export PATH="$HOME/.local/bin:$PATH"`.
+rcodesign's own documentation: https://gregoryszorc.com/docs/apple-codesign/stable/
 
 ## 2. Register the App ID `com.dateo.marathon`
 
@@ -90,6 +93,8 @@ cp distribution.csr ~/Downloads/          # the browser's file picker does not s
 ```
 
 `distribution.csr` is a **request**, not a certificate: renaming it to `.cer` does not work.
+Apple's background: [Create a certificate signing request](https://developer.apple.com/help/account/create-certificates/create-a-certificate-signing-request)
+(it shows the Mac's Keychain Access; the `openssl` line above does the same on Linux).
 
 ## 4. Get the Apple Distribution certificate (browser)
 
@@ -99,6 +104,10 @@ cp distribution.csr ~/Downloads/          # the browser's file picker does not s
    they cannot sign apps (their file is called `aps.cer`).
 3. Continue › **Choose File** › `Downloads/distribution.csr` › Continue › **Download**.
    The file is called **`distribution.cer`**.
+
+Apple's overview of the certificate types:
+[Certificates](https://developer.apple.com/help/account/create-certificates/certificates-overview).
+Your certificates: [Certificates list](https://developer.apple.com/account/resources/certificates/list).
 
 ## 5. Turn it into a `.p12`
 
@@ -133,23 +142,27 @@ ls -la ~/.config/marathon/release/
 ```
 
 The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass` and
-`marathon_AppStore.mobileprovision`.
+`marathon_AppStore.mobileprovision`. Your profiles:
+[Profiles list](https://developer.apple.com/account/resources/profiles/list).
 
 ## 7. Prepare the upload (only for uploading)
 
-1. **App record:** [App Store Connect](https://appstoreconnect.apple.com) › Apps › **+** › New App:
-   platform iOS, a name that is still free (for example "marathon by dateo"), bundle ID
-   `com.dateo.marathon`, SKU `marathon-ios`.
-2. **API key:** App Store Connect › Users and Access › Integrations › App Store Connect API ›
-   **+**, role **App Manager**. Note the **Key ID** and the **Issuer ID**, download the key once:
+1. **App record:** [App Store Connect › Apps](https://appstoreconnect.apple.com/apps) › **+** ›
+   New App: platform iOS, name `marathon by dateo`, bundle ID `com.dateo.marathon`, SKU
+   `marathon-ios` ([Add a new app](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app)).
+   Then fill in the listing from [App Store listing](app-store-listing.md).
+2. **API key:** [Users and Access › Integrations › App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api) ›
+   **+**, role **App Manager** ([Creating API keys](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)). Note the **Key ID** and the **Issuer ID**, download the key once:
 
    ```bash
    install -d -m 0700 ~/.appstoreconnect/private_keys
    mv ~/Downloads/AuthKey_<KEY ID>.p8 ~/.appstoreconnect/private_keys/
    ```
 
-3. **Transporter for Linux:** App Store Connect › Help › Transporter, download the Linux installer
-   and run it; it installs to `/usr/local/itms`.
+3. **Transporter for Linux:** download the Linux installer from the
+   [Transporter User Guide](https://help.apple.com/itc/transporteruserguide/) and run it; it
+   installs to `/usr/local/itms`. Apple's overview of uploads:
+   [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
 
 # Part 2: every release
 
@@ -188,19 +201,22 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    ```
 
 5. **TestFlight.** When Apple has processed the build (minutes to an hour) it shows under
-   App Store Connect › TestFlight. Install it, check sign-in, a push notification and the terminal.
-6. **Submit for review** with the listing below.
+   App Store Connect › TestFlight ([TestFlight](https://developer.apple.com/testflight/)). Install it, check sign-in, a push notification and the terminal.
+6. **Submit for review** with the texts from [App Store listing](app-store-listing.md)
+   ([Submit for review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-for-review)).
 
 # What does App Review need?
+
+Every field, ready to paste, is in [App Store listing](app-store-listing.md). In short:
 
 | Item | What to give |
 |---|---|
 | Sign-in for the reviewer | No account: in **App Review Information** write "Tap **Try the demo** on the sign-in screen". The demo runs every page on sample data on the phone. |
-| Privacy policy URL | A public page saying the app collects no data; the address, token or session stay on the phone and go only to the user's own stack. |
+| Privacy policy URL | https://github.com/dateo/marathon-ios/blob/main/docs/privacy-policy.md ([docs/privacy-policy.md](../privacy-policy.md)) |
 | App Privacy | Data Not Collected. |
 | Plain HTTP | `NSAllowsArbitraryLoads` is set because stacks are reached over a VPN by IP address. Say so in the review notes: the app connects only to a server its user enters. |
 | Export compliance | Answered by `ITSAppUsesNonExemptEncryption` = false in `Info.plist`. |
-| Screenshots | 6.9-inch and 6.5-inch iPhone screenshots, for example of the demo: Inbox, Agents, a conversation and the terminal. |
+| Screenshots | 6.9-inch and 6.5-inch iPhone screenshots of the demo ([specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications)). |
 | Category, age rating | Developer Tools; 4+. |
 
 # How do I check it worked?
@@ -230,6 +246,14 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
 | Transporter: "bundle version must be higher" | The build number was used before | Raise `CFBundleVersion` |
 | Transporter: authentication fails | Wrong IDs, or the key is not where Transporter looks | Check both IDs and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
 | After revoking certificates, `xtool dev` cannot install | xtool's own development certificate was revoked too | Run `xtool dev` again; if it still fails, sign in again with `xtool auth` so xtool sets up a new development certificate |
+
+# Apple's references
+
+- [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+- [Certificates overview](https://developer.apple.com/help/account/create-certificates/certificates-overview)
+- [App Store Connect API](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api)
+- [App privacy details](https://developer.apple.com/app-store/app-privacy-details/)
+- [Complying with encryption export regulations](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)
 
 # Limitations
 

@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+* **Creation**: [Privacy policy](privacy-policy.md) (the App Store's privacy policy URL) and [App Store listing](developer/app-store-listing.md) with every field ready to paste; [How do I release the app?](developer/release.md) links Apple's pages at every step.
 * **Update**: [How do I release the app?](developer/release.md) is now one guide from an empty Apple account to the upload: rcodesign, the App ID `com.dateo.marathon`, the certificate request, the Apple Distribution certificate (Software, not Services), the `.p12`, the App Store profile, the upload setup, then every release; with the mistakes seen in practice as troubleshooting rows.
 * **Update**: [Sign in](how-to/sign-in.md) has "Can I try the app without a stack?" (the demo); [How do I release the app?](developer/release.md) points App Review to **Try the demo**; the README mentions it.
 * **Creation**: [How do I release the app?](developer/release.md): version 1.0.0 (build 1) in `Info.plist`, the export compliance answer, `Release/AppStore.entitlements` (APNs production) and `Scripts/release-appstore.sh`, which builds, signs and uploads the App Store build on Linux.
