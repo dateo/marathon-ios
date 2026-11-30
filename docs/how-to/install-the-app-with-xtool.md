@@ -16,15 +16,15 @@ sources:
 
 # How do I install the app with xtool?
 
-Install a Swift 6.2 toolchain and [xtool](https://github.com/xtool-org/xtool), run `xtool setup`
+Install a Swift 6 toolchain and [xtool](https://github.com/xtool-org/xtool), run `xtool setup`
 once, connect the iPhone and run `xtool dev` in the checkout. xtool builds the Swift package,
 signs it with your Apple ID and installs it on the phone.
 
 # Before you start
 
-- Linux or macOS with a Swift 6.2 or newer toolchain on the `PATH` (`swift --version` answers);
-  the terminal's SwiftTerm package needs 6.2. On Linux,
-  [swiftly](https://www.swift.org/install/linux/) installs one.
+- Linux or macOS with a Swift 6 toolchain on the `PATH` (`swift --version` answers). On Linux,
+  [swiftly](https://www.swift.org/install/linux/) installs one; load its environment in the
+  shell you build from (`. ~/.local/share/swiftly/env.sh`).
 - xtool installed, see its README.
 - An Apple ID. A free one signs the app for seven days; **notifications need a paid Apple
   Developer Program team**, because the app carries the `aps-environment` entitlement

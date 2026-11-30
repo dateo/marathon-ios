@@ -7,7 +7,7 @@ marathon for iOS is licensed under the [GNU Affero General Public License v3.0](
 |---|---|---|
 | IBM Plex Sans and IBM Plex Mono, by IBM Corp. | Bundled fonts in `Sources/Marathon/Resources/Fonts/` | SIL Open Font License 1.1 |
 | Lucide icons, by Lucide Icons and Contributors (some icons derived from Feather, by Cole Bemis) | Icon outlines converted into `Sources/Marathon/Brand/LucideIcons.swift` by `Scripts/generate_assets.py` | ISC (Feather-derived icons: MIT) |
-| SwiftTerm, by Miguel de Icaza and contributors | Swift package dependency (1.99.3), used for the terminal view | MIT |
+| SwiftTerm, by Miguel de Icaza and contributors | Swift package dependency (1.2.5), used for the terminal view | MIT |
 
 The marathon mark and wordmark (`docs/images/brand/`, and the outlines in
 `Sources/Marathon/Brand/MarathonMark.swift`) are dateo's brand; see marathon's
@@ -168,7 +168,7 @@ SOFTWARE.
 
 ## SwiftTerm
 
-Source: <https://github.com/migueldeicaza/SwiftTerm>, version 1.99.3 (pinned in `Package.swift`).
+Source: <https://github.com/migueldeicaza/SwiftTerm>, version 1.2.5 (pinned in `Package.swift`).
 The licence text as published with that version:
 
 ```text

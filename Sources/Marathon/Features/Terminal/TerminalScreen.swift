@@ -78,7 +78,7 @@ struct TerminalScreen: View {
 
 @MainActor
 @Observable
-final class TerminalSession: NSObject, TerminalViewDelegate {
+final class TerminalSession: NSObject, @preconcurrency TerminalViewDelegate {
     enum State: Equatable { case connecting, open, closed(String) }
 
     var state: State = .connecting
@@ -91,7 +91,6 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var size = (cols: 80, rows: 24)
     @ObservationIgnored private var sized = false
-    @ObservationIgnored private var observer: NSObjectProtocol?
 
     func prepare(client: BrokerClient, agent: String, pane: String?) {
         self.client = client
@@ -107,9 +106,6 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
 
     func attach(_ view: TerminalView) {
         self.view = view
-        observer = NotificationCenter.default.addObserver(forName: .terminalViewControlModifierReset, object: view, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.ctrl = false }
-        }
     }
 
     private func connect() {
@@ -182,13 +178,21 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
 
     func toggleCtrl() {
         ctrl.toggle()
-        view?.controlModifier = ctrl
     }
 
     // MARK: TerminalViewDelegate
 
+    /// Typed keys. With the key bar's Ctrl held, the next letter becomes its
+    /// control character (as the web terminal does), then Ctrl lets go.
     func send(source: TerminalView, data: ArraySlice<UInt8>) {
-        send(Array(data))
+        var bytes = Array(data)
+        if ctrl, bytes.count == 1 {
+            var c = bytes[0]
+            if c >= 97 && c <= 122 { c -= 32 } // a…z to A…Z
+            if c >= 64 && c <= 95 { bytes = [c - 64] }
+            ctrl = false
+        }
+        send(bytes)
     }
 
     func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
@@ -207,6 +211,19 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func scrolled(source: TerminalView, position: Double) {}
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+    func bell(source: TerminalView) { Haptics.selection() }
+    func iTermContent(source: TerminalView, content: ArraySlice<UInt8>) {}
+
+    /// A tapped link opens in the browser, web links only.
+    func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
+        guard let url = URL(string: link), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        UIApplication.shared.open(url)
+    }
+
+    /// The program in tmux copied text (OSC 52): onto the phone's clipboard.
+    func clipboardCopy(source: TerminalView, content: Data) {
+        if let text = String(data: content, encoding: .utf8) { UIPasteboard.general.string = text }
+    }
 }
 
 // MARK: - The SwiftTerm view

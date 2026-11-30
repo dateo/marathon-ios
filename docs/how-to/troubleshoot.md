@@ -37,7 +37,7 @@ what you see to the fix.
 | What you see | Cause | Fix |
 |---|---|---|
 | `xtool dev`: "Failed to obtain Swift version" | `swift` is not on the `PATH` of the shell that runs xtool | Load the toolchain's environment, for swiftly `. ~/.local/share/swiftly/env.sh`, check `swift --version`, then run `xtool dev` again |
-| The SwiftTerm package does not build | The toolchain is older than Swift 6.2 | Install Swift 6.2 or newer (`swiftly install latest`) |
+| The build stops in SwiftTerm with "cannot find type 'TerminalView' in scope" | A SwiftTerm newer than 1.2.5: its manifest leaves out the iOS sources when it runs on Linux (`#if os(Linux)`), and xtool builds on Linux | Keep SwiftTerm pinned to 1.2.5 in `Package.swift`; delete `Package.resolved` and `.build/` after changing the pin |
 | Signing fails with an entitlement or capability error | The team cannot sign push, or does not own the bundle ID | Use a paid Apple Developer team, or your own `bundleID` in `xtool.yml` |
 
 # Why can't I sign in?

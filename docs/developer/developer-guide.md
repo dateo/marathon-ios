@@ -29,7 +29,7 @@ walks through how the parts fit and how to try a change.
 
 # What do I need?
 
-- A Swift 6.2 or newer toolchain and xtool, see [Install the app with xtool](../how-to/install-the-app-with-xtool.md).
+- A Swift 6 toolchain and xtool, see [Install the app with xtool](../how-to/install-the-app-with-xtool.md).
 - An iPhone to run it on. The app uses camera, keychain, push and the system sign-in sheet;
   there is no simulator run in this setup.
 - A marathon stack to talk to; best a test broker, see marathon's
