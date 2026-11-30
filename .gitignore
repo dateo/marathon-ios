@@ -4,3 +4,7 @@ xtool/
 *.ipa
 .DS_Store
 .bsp/
+
+# Toolchain downloads
+swiftly-*.tar.gz
+__pycache__/
