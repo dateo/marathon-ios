@@ -48,12 +48,23 @@ struct SignInView: View {
         .background(Theme.bgSurface)
         .font(.bodyText)
         .tint(Theme.brand)
-        .onAppear { if address.isEmpty { address = model.lastAddress } }
+        // The stack signed in to last: ask it again how it signs in, so the
+        // sign-in methods (SSO first) are the first thing shown.
+        .task {
+            if address.isEmpty { address = model.lastAddress }
+            if node == nil, !model.lastAddress.isEmpty {
+                await connect(link: model.lastAddress, startSSO: false)
+            }
+        }
         .sheet(isPresented: $scanning) {
             QRScannerView { code in
                 scanning = false
                 address = code
-                Task { await connect(link: code) }
+                Task {
+                    // Let the camera sheet close before the sign-in sheet opens.
+                    try? await Task.sleep(for: .milliseconds(600))
+                    await connect(link: code)
+                }
             }
             .ignoresSafeArea()
         }
@@ -167,33 +178,36 @@ struct SignInView: View {
 
     // MARK: Actions
 
-    /// Finds the stack behind a link or address; a link with a token signs in
-    /// right away when the stack allows the token.
-    private func connect(link: String) async {
+    /// Finds the stack behind a link or address and goes on with the way it
+    /// signs in: a link's token when the stack allows it, otherwise single
+    /// sign-on right away (`startSSO`), so an SSO-only stack needs one tap.
+    private func connect(link: String, startSSO: Bool = true) async {
         guard let c = BrokerConfig.parse(link: link) else {
             error = "This is not a stack address. Enter it like http://10.8.0.2:8791, or scan the code stackctl shows."
             return
         }
         busy = "connect"
         error = nil
-        defer { busy = nil }
+        let n: NodeInfo
         do {
-            let n = try await BrokerClient.node(at: c.baseURL)
-            baseURL = c.baseURL
-            node = n
-            if !c.token.isEmpty {
-                if n.tokenSignIn == false {
-                    error = "This stack allows only single sign-on, so the link's token cannot sign you in. Use Sign in with SSO."
-                } else {
-                    token = c.token
-                    await signInToken()
-                }
-            } else if n.sso != true {
-                focus = .token
-            }
+            n = try await BrokerClient.node(at: c.baseURL)
         } catch {
+            busy = nil
             self.error = "The stack at \(c.baseURL.absoluteString) does not answer: \(error.localizedDescription) Check the address and that this phone reaches it (VPN)."
             Haptics.error()
+            return
+        }
+        busy = nil
+        baseURL = c.baseURL
+        node = n
+        let ssoReady = n.sso == true && n.ssoApp == true
+        if !c.token.isEmpty, n.tokenSignIn != false {
+            token = c.token
+            await signInToken()
+        } else if ssoReady, startSSO {
+            await signInSSO()
+        } else if n.sso != true {
+            focus = .token
         }
     }
 
