@@ -6,6 +6,7 @@ struct AgentsView: View {
     @State private var agents: [AgentActivity] = []
     @State private var error: String?
     @State private var loaded = false
+    @State private var terminal: TerminalTarget?
 
     var body: some View {
         List {
@@ -22,11 +23,19 @@ struct AgentsView: View {
                     ForEach(sessions) { s in
                         NavigationLink {
                             ChatView(agent: agent.agent, session: s.sessionId ?? "", title: s.label,
-                                     canStop: agent.has("interrupt"))
+                                     canStop: agent.has("interrupt"), pane: s.pane)
                         } label: {
                             SessionActivityRow(session: s)
                         }
                         .disabled((s.sessionId ?? "").isEmpty)
+                        .swipeActions(edge: .leading) {
+                            if let p = s.pane, !p.isEmpty {
+                                Button { terminal = TerminalTarget(agent: agent.agent, pane: p, title: s.label) } label: {
+                                    Label("Terminal", lucide: .squareTerminal)
+                                }
+                                .tint(Theme.navBg)
+                            }
+                        }
                         .swipeActions {
                             if s.state == .working, agent.has("interrupt"), !(s.pane ?? "").isEmpty, let sid = s.sessionId {
                                 Button(role: .destructive) { Task { await stop(agent.agent, sid) } } label: { Label("Stop", lucide: .square) }
@@ -41,6 +50,13 @@ struct AgentsView: View {
                         if agent.connected != true { StatusBadge(word: "Not connected", tone: .neutral, icon: .unplug) }
                         Spacer()
                         Text(agent.email).font(.captionText).foregroundStyle(Theme.fgSubtle).textCase(nil).lineLimit(1)
+                        Button { terminal = TerminalTarget(agent: agent.agent, pane: nil, title: nil) } label: {
+                            HStack(spacing: 4) { IconView(.squareTerminal, size: 16); Text("Terminal").font(.labelText).textCase(nil) }
+                                .frame(minHeight: 32)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.brand)
+                        .accessibilityLabel("Open the terminal of \(agent.agent)")
                     }
                 }
                 .dateoRow()
@@ -55,6 +71,7 @@ struct AgentsView: View {
                 IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
             }
         }
+        .navigationDestination(item: $terminal) { t in TerminalScreen(agent: t.agent, pane: t.pane, title: t.title) }
         .navigationTitle("Agents")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -217,4 +234,12 @@ struct NewSessionView: View {
             }
         }
     }
+}
+
+/// Which tmux to open: the agent's, or one session's pane in it.
+struct TerminalTarget: Hashable, Identifiable {
+    var agent: String
+    var pane: String?
+    var title: String?
+    var id: String { agent + (pane ?? "") }
 }

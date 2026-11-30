@@ -10,6 +10,8 @@ struct ChatView: View {
     let session: String
     var title: String
     var canStop: Bool = false
+    /// The tmux pane the session runs in, when known: the terminal opens on it.
+    var pane: String? = nil
 
     @State private var entries: [ChatEntry] = []
     @State private var cursor: Int64 = 0
@@ -49,6 +51,10 @@ struct ChatView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { TerminalScreen(agent: agent, pane: pane, title: title) } label: { IconView(.squareTerminal, size: 20) }
+                    .accessibilityLabel("Open the terminal")
+            }
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
                     Text(title).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
