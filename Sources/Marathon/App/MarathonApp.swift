@@ -79,6 +79,11 @@ struct MoreView: View {
             } header: { SectionHeader("Stack") }
             .dateoRow()
             Section {
+                NavigationLink { TeamsView() } label: { row("Teams", .users) }
+                NavigationLink { ChannelsView() } label: { row("Channels", .radioTower) }
+            } header: { SectionHeader("phei") }
+            .dateoRow()
+            Section {
                 NavigationLink { SettingsView() } label: { row("Settings", .settings) }
             }
             .dateoRow()

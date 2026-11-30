@@ -11,6 +11,9 @@ final class A2UISurface {
     let rootId: String
     let components: [String: JSONValue]
     var data: JSONValue
+    /// Called with the data path a control changed (the New session form
+    /// reloads when its agent changes).
+    @ObservationIgnored var onChange: ((String) -> Void)?
 
     init?(messages: [JSONValue]) {
         guard let create = messages.compactMap({ $0["createSurface"] }).first,
@@ -44,10 +47,13 @@ final class A2UISurface {
     }
 
     func text(at path: String) -> String { data.value(at: path)?.string ?? "" }
-    func setText(_ s: String, at path: String) { data.set(.string(s), at: path) }
+    func setText(_ s: String, at path: String) { data.set(.string(s), at: path); onChange?(path) }
 
     func selection(at path: String) -> [String] { data.value(at: path)?.strings ?? [] }
-    func setSelection(_ values: [String], at path: String) { data.set(.array(values.map { .string($0) }), at: path) }
+    func setSelection(_ values: [String], at path: String) {
+        data.set(.array(values.map { .string($0) }), at: path)
+        onChange?(path)
+    }
 
     // MARK: Buttons
 

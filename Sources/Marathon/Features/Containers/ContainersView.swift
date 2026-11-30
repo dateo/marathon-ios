@@ -29,6 +29,11 @@ struct ContainersView: View {
             if let error {
                 Banner(tone: .danger, title: "The operation was not started.", message: error).listRowBackground(Color.clear)
             }
+            Section {
+                LocalModelCard()
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
             if let r = report {
                 Section {
                     LabeledContent { Text(r.host ?? "—").font(.data) } label: { Text("Host").font(.labelText) }

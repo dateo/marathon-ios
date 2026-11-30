@@ -6,6 +6,8 @@ struct SessionsView: View {
     @Environment(AppModel.self) private var model
     @State private var sessions: [StoredSession] = []
     @State private var activity: [String: SessionActivity] = [:]
+    @State private var canRename: Set<String> = []
+    @State private var renaming: RenameTarget?
     @State private var workerConnected = true
     @State private var errors: [String: String] = [:]
     @State private var error: String?
@@ -45,9 +47,17 @@ struct SessionsView: View {
                     NavigationLink {
                         ChatView(agent: s.agent, session: s.id, title: s.label)
                     } label: {
-                        StoredSessionRow(session: s, state: state(of: s))
+                        StoredSessionRow(session: s, state: state(of: s), step: activity["\(s.agent)/\(s.id)"]?.currentStep)
                     }
                     .disabled(s.id.isEmpty)
+                    .swipeActions(edge: .leading) {
+                        if !s.id.isEmpty, canRename.contains(s.agent) {
+                            Button { renaming = RenameTarget(agent: s.agent, session: s.id, current: s.title ?? "") } label: {
+                                Label("Rename", lucide: .pencil)
+                            }
+                            .tint(Theme.brand)
+                        }
+                    }
                     .swipeActions {
                         if s.live == nil, !s.id.isEmpty, workerConnected {
                             Button(role: .destructive) { confirmDelete = s } label: { Label("Delete", lucide: .trash2) }
@@ -91,6 +101,7 @@ struct SessionsView: View {
                             titleVisibility: .visible, presenting: confirmDelete) { s in
             Button("Delete the session", role: .destructive) { Task { await run("session_delete", s) } }
         } message: { s in Text("“\(s.label)” and its transcript are removed from \(s.agent). This cannot be undone.") }
+        .renameSession($renaming) { Task { await load() } }
         .navigationTitle("Sessions")
         .brandToolbar()
         .refreshable { await load() }
@@ -110,6 +121,7 @@ struct SessionsView: View {
         }
         guard let live = s.live else { return KindBadge(word: "Ended", tone: .neutral) }
         if s.pending == true { return KindBadge(word: "New", tone: .info) }
+        if act?.status == "waiting" { return KindBadge(word: "Needs you", tone: .warning, icon: .hand) }
         if (act?.status ?? live.status) == "busy" { return KindBadge(word: "Working", tone: .info, icon: .loaderCircle) }
         if (act?.shells ?? 0) > 0 { return KindBadge(word: "Background", tone: .info, icon: .hourglass) }
         return KindBadge(word: "Idle", tone: .success)
@@ -128,6 +140,7 @@ struct SessionsView: View {
                 var map: [String: SessionActivity] = [:]
                 for agent in a.agents { for s in agent.sessions ?? [] { map["\(agent.agent)/\(s.sessionId ?? "")"] = s } }
                 activity = map
+                canRename = Set(a.agents.filter { $0.has("rename") }.map(\.agent))
             }
             error = nil
         } catch {
@@ -155,6 +168,7 @@ struct SessionsView: View {
 struct StoredSessionRow: View {
     var session: StoredSession
     var state: KindBadge
+    var step: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
@@ -165,6 +179,7 @@ struct StoredSessionRow: View {
                 Text(Format.relative(seconds: session.lastActivity)).font(.captionText).foregroundStyle(Theme.fgSubtle)
             }
             Text(session.label).font(.tableMedium).foregroundStyle(Theme.fg).lineLimit(2)
+            if let step { Text("Now: \(step)").font(.captionText).foregroundStyle(Theme.brand).lineLimit(2) }
             HStack(spacing: Theme.space(2)) {
                 Text(Format.folder(session.cwd ?? "")).font(.dataSmall)
                 if let b = session.gitBranch, !b.isEmpty {

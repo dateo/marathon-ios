@@ -41,9 +41,13 @@ Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 
 ### Watch your agents
 
-- **Agents.** Every agent in its colour, every session with its state (Working, Needs you, Idle,
-  Background, Sleeping …), the tool it runs right now, and its reported runs. Stop a working
-  session with a swipe.
+- **Agents.** Every agent in its colour, every session with a face that shows its mood, its state
+  (Working, Needs you, Idle, Background, Sleeping …), what it does in plain words, the step of its
+  task list it is on, and its reported runs. Answer, open the terminal or stop a session with a
+  swipe; resume the sessions a container restart stopped; sign an agent in to its account; see
+  which model a local agent runs.
+- **Rename sessions.** Give a session your own name from the conversation or the Sessions tab;
+  an empty name brings back its own title.
 - **Conversations.** Your messages, the agent's answers as Markdown with code you can copy, and
   the steps it took as one line you can open. Write the next prompt, stop a turn, or resume an
   ended session by writing to it.
@@ -61,7 +65,14 @@ Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 - **Containers.** State, image freshness and configuration of every service; check for updates,
   update, restart, show logs, update all and apply the configuration, with the output followed
   live. Operations that end sessions ask first.
-- **New sessions.** Start a session on any agent from the Inbox or Agents tab.
+- **New sessions.** Start a session on any agent from the Inbox or Agents tab: in a folder, with a
+  first prompt, continuing one of the agent's earlier sessions, or in a team. It opens in the
+  terminal.
+- **Teams.** Agents that work together through phei: make standing teams from agents, choose a
+  leader and how it may start sessions, add running sessions to a team or take them out.
+- **Channels.** How phei reaches you: the channels it runs, what each can do, and whether it
+  stays in your infrastructure.
+- **Local model.** Choose the model the local agents run on the stack's own model server.
 
 ### Sign in your way
 

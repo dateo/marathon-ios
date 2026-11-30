@@ -153,6 +153,12 @@ struct InboxItemView: View {
                 Text(Format.relative(item.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
             }
             Text(item.cwd).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1).truncationMode(.middle)
+            if item.kind == "ask" {
+                Text(item.source == "phei"
+                     ? "Asked through phei (also answerable in its channels and at the terminal)"
+                     : "Asked through the stack MCP server (ask_user)")
+                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+            }
             if item.status == "failed", let e = item.error {
                 Banner(tone: .danger, title: "Not delivered.", message: e)
             }

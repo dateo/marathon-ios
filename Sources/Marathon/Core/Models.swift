@@ -17,10 +17,30 @@ struct AgentActivity: Decodable, Identifiable, Hashable, Sendable {
     var features: [String]?
     var connected: Bool?
     var runs: [Run]?
+    /// A local-model agent on the stack's own model server.
+    var local: Bool?
+    /// The local model in use ("" when the model server does not answer).
+    var model: String?
+    /// Sessions a container restart stopped, to resume or forget.
+    var restarted: [RestartedSession]?
 
     var id: String { agent }
+    var isLocal: Bool { local == true }
+    /// Signed in to its account (local agents need no account).
+    var needsLogin: Bool { connected == true && !isLocal && (identity?["email"] ?? "").isEmpty }
     var email: String { identity?["email"] ?? identity?["label"] ?? "" }
     func has(_ feature: String) -> Bool { features?.contains(feature) ?? false }
+}
+
+struct RestartedSession: Decodable, Identifiable, Hashable, Sendable {
+    var sessionId: String
+    var cwd: String?
+    var window: String?
+    var team: String?
+    var task: String?
+    var title: String?
+    var id: String { sessionId }
+    var label: String { (title?.isEmpty == false ? title : nil) ?? sessionId }
 }
 
 struct SessionActivity: Decodable, Identifiable, Hashable, Sendable {
@@ -44,19 +64,33 @@ struct SessionActivity: Decodable, Identifiable, Hashable, Sendable {
     var waiting: String?
     var waitingItem: String?
     var waitingOpen: Int?
+    /// Why the terminal waits (status "waiting"), e.g. "input needed".
+    var waitingFor: String?
+    /// The to-do item in progress, or the latest progress note.
+    var step: String?
 
     var id: String { (sessionId?.isEmpty == false ? sessionId! : "pid\(pid ?? 0)") }
     var label: String {
         if let t = title, !t.isEmpty { return t }
         if let p = prompt, !p.isEmpty { return p }
-        return new == true ? "New session" : "Session"
+        return new == true ? "New session" : "Untitled session"
     }
+
+    /// The step shown under the title, only while the session works or waits.
+    var currentStep: String? {
+        guard let s = step, !s.isEmpty, status == "busy" || status == "waiting" || (shells ?? 0) > 0 else { return nil }
+        return s
+    }
+
+    /// Waits at the terminal without an inbox request (a question on its screen).
+    var waitsOnScreen: Bool { status == "waiting" && (waitingItem ?? "").isEmpty }
 
     enum State: String { case waiting, working, background, new, idle, sleeping }
 
     /// As the web UI's Agents page decides it.
     var state: State {
         if let w = waiting, !w.isEmpty, w != "idle" || (waitingOpen ?? 0) > 0 { return .waiting }
+        if status == "waiting" { return .waiting }
         if status == "busy" { return .working }
         if (shells ?? 0) > 0 { return .background }
         if new == true { return .new }
