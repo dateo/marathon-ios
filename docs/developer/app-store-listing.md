@@ -47,11 +47,16 @@ The fields App Store Connect asks for, filled in for marathon for iOS. Paste the
 Your coding agents keep working; you answer what they ask from your phone. Requests, conversations, the terminal and usage of your own marathon stack.
 ```
 
-**Keywords** (100, comma-separated, no spaces after commas):
+**Keywords** (100, comma-separated, no spaces after commas). Only words that are not already in the
+name or subtitle (App Store search covers those), and no other companies' product names:
 
 ```text
-agents,coding,developer,inbox,terminal,tmux,self-hosted,devops,ai,notifications,sso,docker
+ai,llm,developer,devops,inbox,terminal,tmux,docker,self-hosted,notifications,sso,push,automation
 ```
+
+**Which text goes where:** the promotional text is shown first and can be changed at any time
+without review, but search ignores it; the description is the full text, changed only with a new
+version, and search ignores it too; the keywords are hidden and only for search.
 
 **Description** (4000):
 
