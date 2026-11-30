@@ -6,7 +6,8 @@
 #   2. the App Store provisioning profile is embedded and the store
 #      entitlements (Release/AppStore.entitlements, APNs production) filled in;
 #   3. rcodesign signs it with the Apple Distribution certificate;
-#   4. Apple's Transporter uploads it with an App Store Connect API key.
+#   4. Scripts/upload-appstore.py uploads it through the App Store Connect
+#      API with an App Store Connect API key (no Transporter needed).
 #
 # Nothing secret is stored here: the certificate, its password, the profile
 # and the API key come from your machine, by path.
@@ -18,7 +19,7 @@
 #   Scripts/release-appstore.sh [--no-upload]
 #
 # The API key file must be ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8
-# (where Transporter looks for it).
+# (or set ASC_KEY_FILE).
 set -euo pipefail
 
 upload=1
@@ -32,16 +33,15 @@ cd "$root"
 for f in "$DIST_P12" "$DIST_P12_PASSWORD_FILE" "$PROFILE"; do
 	[[ -f "$f" ]] || { echo "release: $f does not exist (see docs/developer/release.md, Before you start)" >&2; exit 1; }
 done
-transporter=${TRANSPORTER:-/usr/local/itms/bin/iTMSTransporter}
 for tool in xtool rcodesign openssl python3 unzip zip; do
 	command -v "$tool" >/dev/null || { echo "release: $tool is not installed" >&2; exit 1; }
 done
 if [[ $upload == 1 ]]; then
 	: "${ASC_KEY_ID:?App Store Connect API key ID}"
 	: "${ASC_ISSUER_ID:?App Store Connect API issuer ID}"
-	[[ -x "$transporter" ]] || { echo "release: Transporter not found at $transporter (set TRANSPORTER)" >&2; exit 1; }
-	[[ -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" ]] ||
-		{ echo "release: put the API key at ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" >&2; exit 1; }
+	key=${ASC_KEY_FILE:-$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8}
+	[[ -f "$key" ]] ||
+		{ echo "release: put the App Store Connect API key at $key" >&2; exit 1; }
 fi
 
 plist() { python3 -I -c "import plistlib,sys; print(plistlib.load(open(sys.argv[1],'rb'))[sys.argv[2]])" "$@"; }
@@ -123,6 +123,5 @@ echo "release: ${out}"
 
 if [[ $upload == 1 ]]; then
 	echo "release: uploading to App Store Connect"
-	"$transporter" -m upload -assetFile "$out" -apiKey "$ASC_KEY_ID" -apiIssuer "$ASC_ISSUER_ID" -v informational
-	echo "release: uploaded; the build shows in App Store Connect › TestFlight once Apple has processed it"
+	python3 -I Scripts/upload-appstore.py "$out"
 fi
