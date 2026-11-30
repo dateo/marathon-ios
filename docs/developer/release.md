@@ -1,11 +1,11 @@
 ---
 type: Howto
 title: "How do I release the app?"
-description: "Tag a release on GitHub, build the App Store version on Linux with xtool, sign it with rcodesign and upload it with Transporter, then get it through TestFlight and App Review."
+description: "From an empty Apple Developer account to an App Store upload on Linux, step by step: the App ID, the Apple Distribution certificate, the App Store profile, signing with rcodesign, uploading with Transporter, TestFlight and App Review."
 tags: [developer, release, app-store, testflight, signing]
-aliases: [app store, publish, testflight, rcodesign, transporter]
+aliases: [app store, publish, testflight, rcodesign, transporter, certificate, provisioning profile]
 status: stable
-timestamp: "2026-11-30T12:00:00Z"
+timestamp: "2026-11-30T14:00:00Z"
 sources:
   - Scripts/release-appstore.sh
   - Release/AppStore.entitlements
@@ -15,45 +15,147 @@ sources:
 
 # How do I release the app?
 
-Raise the version in `Info.plist`, merge it, tag `vX.Y.Z` on `main`, then run
-`Scripts/release-appstore.sh` on your own machine: it builds the release IPA with xtool, signs it
-for the App Store with rcodesign and uploads it with Transporter. No Mac and no CI runner are
-needed; the signing material never leaves your machine.
+Once per team, create three things in the Apple Developer account (an App ID, an **Apple
+Distribution** certificate and an **App Store** profile) and keep them in
+`~/.config/marathon/release/`. For every release, raise the version, tag it, and run
+`Scripts/release-appstore.sh`: it builds the release IPA with xtool, signs it with rcodesign and
+uploads it with Transporter. No Mac and no CI runner are needed; the signing material never leaves
+your machine.
+
+The guide has two parts: **Part 1** once per team (about 20 minutes), **Part 2** for every release.
 
 # Before you start
 
-Once per machine and team:
+- A paid Apple Developer team and its Account Holder or Admin role (only they may create
+  distribution certificates).
+- The app builds on this machine: xtool and a Swift 6 toolchain on the `PATH`
+  ([Install the app with xtool](../how-to/install-the-app-with-xtool.md)). With swiftly, load its
+  environment in every new terminal: `. ~/.local/share/swiftly/env.sh`.
+- `openssl`, `python3`, `zip` and `unzip` (on Ubuntu all present or `sudo apt install zip unzip`).
 
-- **Tools:** xtool and a Swift 6 toolchain ([Install the app with xtool](../how-to/install-the-app-with-xtool.md));
-  [rcodesign](https://github.com/indygreg/apple-platform-rs) (`cargo install apple-codesign`, or a
-  release binary); Apple's **Transporter for Linux** (App Store Connect › Help › Transporter;
-  installs to `/usr/local/itms`); `openssl`, `zip`, `unzip`, `python3`.
-- **App ID** `com.dateo.marathon` with **Push Notifications** (Certificates, Identifiers & Profiles).
-- **Apple Distribution certificate** as a `.p12`. On Linux:
+Three things are easy to mix up. Only the middle one signs the app:
 
-  ```bash
-  install -d -m 0700 ~/.config/marathon/release && cd ~/.config/marathon/release
-  openssl req -new -newkey rsa:2048 -nodes -keyout distribution.key -out distribution.csr -subj "/CN=dateo"
-  # upload distribution.csr as an "Apple Distribution" certificate, download distribution.cer
-  openssl x509 -inform der -in distribution.cer -out distribution.pem
-  openssl pkcs12 -export -inkey distribution.key -in distribution.pem -out distribution.p12
-  printf '%s' 'the-password-you-chose' > distribution.pass && chmod 0600 distribution.*
-  ```
+| Thing | File | What it is for |
+|---|---|---|
+| APNs key | `AuthKey_<KEY ID>.p8` (on the stack's host) | The stack sends push notifications. Not used here. |
+| **Apple Distribution certificate** | `distribution.p12` | Signs the store build. Created in Part 1. |
+| App Store Connect API key | `AuthKey_<KEY ID>.p8` in `~/.appstoreconnect/private_keys/` | Uploads the build. Created in Part 1, step 7. |
 
-- **App Store provisioning profile** for `com.dateo.marathon` with that certificate, downloaded to
-  `~/.config/marathon/release/`.
-- **App Store Connect API key** (Users and Access › Integrations, role App Manager): note the
-  key ID and issuer ID, put the key at `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8`.
-- **The app record** in App Store Connect: platform iOS, bundle ID `com.dateo.marathon`, SKU
-  `marathon-ios`, a name that is still free (for example "marathon by dateo").
+# Part 1: once per team
 
-None of these files belong in the repository; `.gitignore` refuses `.p8`, `.p12` and profiles.
+All files go into one private folder:
 
-# Steps
+```bash
+install -d -m 0700 ~/.config/marathon/release
+```
+
+## 1. Install rcodesign
+
+rcodesign signs for Apple on Linux. One binary, no Rust needed; the checksum is the one the
+project publishes for 0.29.0:
+
+```bash
+cd /tmp
+curl -fsSLO "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz" | sha256sum -c -
+tar xzf apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+install -d ~/.local/bin && install -m 0755 apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign ~/.local/bin/
+rcodesign --version          # apple-codesign 0.29.0
+```
+
+If `rcodesign` is not found, add `~/.local/bin` to the `PATH`: `export PATH="$HOME/.local/bin:$PATH"`.
+
+## 2. Register the App ID `com.dateo.marathon`
+
+xtool registers its development installs under an App ID of its own
+(`XTL-….com.dateo.marathon`); the App Store needs the plain one.
+
+1. Open [Identifiers › Register a new identifier](https://developer.apple.com/account/resources/identifiers/add/bundleId)
+   (Identifiers › **+** › **App IDs** › **App** › Continue).
+2. Description `marathon`; Bundle ID **Explicit** `com.dateo.marathon`.
+3. Under **Capabilities** tick **Push Notifications**. Continue › Register.
+
+If it says the bundle ID is taken, it is registered already: check under Identifiers that Push
+Notifications is ticked and go on.
+
+## 3. Create the certificate request
+
+The private key is made on your machine and never leaves it; Apple only sees the request.
+
+```bash
+cd ~/.config/marathon/release
+openssl req -new -newkey rsa:2048 -nodes -keyout distribution.key -out distribution.csr -subj "/CN=dateo"
+chmod 0600 distribution.key
+cp distribution.csr ~/Downloads/          # the browser's file picker does not show ~/.config
+```
+
+`distribution.csr` is a **request**, not a certificate: renaming it to `.cer` does not work.
+
+## 4. Get the Apple Distribution certificate (browser)
+
+1. Open [Certificates › Create a New Certificate](https://developer.apple.com/account/resources/certificates/add).
+2. In the first section, **Software**, select **Apple Distribution**.
+   In the section **Services** select **nothing**: that is where the push certificates are, and
+   they cannot sign apps (their file is called `aps.cer`).
+3. Continue › **Choose File** › `Downloads/distribution.csr` › Continue › **Download**.
+   The file is called **`distribution.cer`**.
+
+## 5. Turn it into a `.p12`
+
+```bash
+cd ~/.config/marathon/release
+mv ~/Downloads/distribution.cer distribution.cer
+openssl x509 -inform der -in distribution.cer -out distribution.pem
+openssl x509 -in distribution.pem -noout -subject
+```
+
+The subject must contain **`CN=Apple Distribution:`**. If it says `Apple Push Services`, step 4
+picked a push certificate: revoke it under Certificates and do step 4 again.
+
+```bash
+openssl rand -base64 24 > distribution.pass
+openssl pkcs12 -export -inkey distribution.key -in distribution.pem -out distribution.p12 -passout file:distribution.pass
+chmod 0600 distribution.*
+```
+
+## 6. Create the App Store profile (browser)
+
+1. Open [Profiles › Register a New Provisioning Profile](https://developer.apple.com/account/resources/profiles/add).
+2. Under **Distribution** choose **App Store Connect**. Continue.
+3. App ID: **`com.dateo.marathon`** (not the `XTL-…` one). Continue.
+4. Certificate: the **Apple Distribution** certificate from step 4. Continue.
+   "No Certificates are available" means step 4 created a different type.
+5. Name `marathon App Store` › Generate › **Download**.
+
+```bash
+mv ~/Downloads/*.mobileprovision ~/.config/marathon/release/marathon_AppStore.mobileprovision
+ls -la ~/.config/marathon/release/
+```
+
+The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass` and
+`marathon_AppStore.mobileprovision`.
+
+## 7. Prepare the upload (only for uploading)
+
+1. **App record:** [App Store Connect](https://appstoreconnect.apple.com) › Apps › **+** › New App:
+   platform iOS, a name that is still free (for example "marathon by dateo"), bundle ID
+   `com.dateo.marathon`, SKU `marathon-ios`.
+2. **API key:** App Store Connect › Users and Access › Integrations › App Store Connect API ›
+   **+**, role **App Manager**. Note the **Key ID** and the **Issuer ID**, download the key once:
+
+   ```bash
+   install -d -m 0700 ~/.appstoreconnect/private_keys
+   mv ~/Downloads/AuthKey_<KEY ID>.p8 ~/.appstoreconnect/private_keys/
+   ```
+
+3. **Transporter for Linux:** App Store Connect › Help › Transporter, download the Linux installer
+   and run it; it installs to `/usr/local/itms`.
+
+# Part 2: every release
 
 1. **Version.** In `Info.plist` raise `CFBundleShortVersionString` (the version people see) and
-   always `CFBundleVersion` (App Store Connect refuses a build number it has seen). Merge.
-2. **Tag the release** on `main` and push it:
+   always `CFBundleVersion` (App Store Connect refuses a build number it has seen). Merge it.
+2. **Tag** on `main` and push the tag; then GitHub › Releases › Draft a new release from it:
 
    ```bash
    git switch main && git pull
@@ -61,55 +163,79 @@ None of these files belong in the repository; `.gitignore` refuses `.p8`, `.p12`
    git push origin v1.0.0
    ```
 
-   Then GitHub › Releases › Draft a new release from the tag, with what changed for users.
-3. **Build, sign and upload:**
+3. **Build and sign, without uploading** (checks everything before you upload):
+
+   ```bash
+   . ~/.local/share/swiftly/env.sh
+   cd ~/src/github.com/dateo/marathon-ios
+   DIST_P12=~/.config/marathon/release/distribution.p12 \
+   DIST_P12_PASSWORD_FILE=~/.config/marathon/release/distribution.pass \
+   PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
+   Scripts/release-appstore.sh --no-upload
+   ```
+
+   It prints `release: profile read`, builds, signs and ends with
+   `release: xtool/Marathon-<version>-<build>.ipa`.
+
+4. **Upload:** the same command without `--no-upload`, plus the API key's IDs:
 
    ```bash
    DIST_P12=~/.config/marathon/release/distribution.p12 \
    DIST_P12_PASSWORD_FILE=~/.config/marathon/release/distribution.pass \
    PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
-   ASC_KEY_ID=… ASC_ISSUER_ID=… \
+   ASC_KEY_ID=<KEY ID> ASC_ISSUER_ID=<ISSUER ID> \
    Scripts/release-appstore.sh
    ```
 
-   `--no-upload` stops after signing and leaves `xtool/Marathon-<version>-<build>.ipa`.
-4. **TestFlight.** When Apple has processed the build (minutes to an hour), install it through
-   TestFlight and check sign-in, a push notification and the terminal against your stack.
-5. **Submit for review.** In App Store Connect fill in the listing and submit the build (next
-   section).
+5. **TestFlight.** When Apple has processed the build (minutes to an hour) it shows under
+   App Store Connect › TestFlight. Install it, check sign-in, a push notification and the terminal.
+6. **Submit for review** with the listing below.
 
 # What does App Review need?
 
 | Item | What to give |
 |---|---|
-| Sign-in for the reviewer | No account is needed: in **App Review Information** write "Tap **Try the demo** on the sign-in screen". The demo (`Sources/Marathon/Core/DemoStack.swift`) runs every page on sample data on the phone, which guideline 2.1 accepts in place of a demo account. A stack of your own is not needed for review. |
+| Sign-in for the reviewer | No account: in **App Review Information** write "Tap **Try the demo** on the sign-in screen". The demo runs every page on sample data on the phone. |
 | Privacy policy URL | A public page saying the app collects no data; the address, token or session stay on the phone and go only to the user's own stack. |
 | App Privacy | Data Not Collected. |
 | Plain HTTP | `NSAllowsArbitraryLoads` is set because stacks are reached over a VPN by IP address. Say so in the review notes: the app connects only to a server its user enters. |
 | Export compliance | Answered by `ITSAppUsesNonExemptEncryption` = false in `Info.plist`. |
-| Screenshots | 6.9-inch and 6.5-inch iPhone screenshots of the Inbox, Agents, a conversation and the terminal. |
+| Screenshots | 6.9-inch and 6.5-inch iPhone screenshots, for example of the demo: Inbox, Agents, a conversation and the terminal. |
 | Category, age rating | Developer Tools; 4+. |
 
 # How do I check it worked?
 
-- `Scripts/release-appstore.sh` ends with "uploaded", and the build appears under App Store
-  Connect › TestFlight.
-- The TestFlight build registers for push as `production` (More › Settings › Alerts through:
-  Apple (production)), and **Send a test notification** arrives.
+- `openssl x509 -in ~/.config/marathon/release/distribution.pem -noout -subject` contains
+  `CN=Apple Distribution:`.
+- The script ends with `release: xtool/Marathon-<version>-<build>.ipa`, and after an upload with
+  "uploaded"; the build appears under App Store Connect › TestFlight.
+- The TestFlight build shows More › Settings › Alerts through: Apple (production), and **Send a
+  test notification** arrives.
 
 # What if it does not work?
 
 | What you see | What it means | What to do |
 |---|---|---|
-| "the profile is for …" | The profile is for another bundle ID or team | Download the App Store profile of `com.dateo.marathon` |
-| "this is a development or ad hoc profile" | The profile is not of type App Store | Create one of type App Store |
-| "the profile has no production push" | The App ID lacks Push Notifications, or the profile predates it | Turn on Push Notifications for the App ID, regenerate the profile |
+| The file picker does not show `distribution.csr` | `~/.config` is a hidden folder | `cp ~/.config/marathon/release/distribution.csr ~/Downloads/` (step 3), or Ctrl+H in the picker |
+| `mv: cannot stat …/distribution.cer` | Apple has not issued the certificate yet | Do step 4 in the browser first; the terminal steps come after the download |
+| `Could not find certificate from distribution.cer` | The file is the request (`.csr`) renamed, not a certificate | Delete it; upload the `.csr` in step 4 and use the downloaded `.cer` |
+| Subject says `Apple Push Services`, the file was `aps.cer` | A push certificate (Services) instead of Apple Distribution (Software) | Revoke it; step 4 with **Software › Apple Distribution** |
+| Profile page: "No Certificates are available" | No Apple Distribution certificate exists | Step 4 |
+| `release: … does not exist` | A file of Part 1 is missing or has another name | `ls -la ~/.config/marathon/release/` against step 6 |
+| `release: … is not a provisioning profile openssl can read` | The download is not a profile, or broken | Download the profile again (step 6) |
+| "the profile is for …" | The profile is for another App ID (for example `XTL-…`) or team | Step 6 with App ID `com.dateo.marathon` |
+| "this is a development or ad hoc profile" | Wrong profile type | Step 6, type **App Store Connect** |
+| "the profile has no production push" | The App ID lacks Push Notifications, or the profile is older than that | Tick Push Notifications (step 2), then regenerate the profile |
+| `xtool: Failed to obtain Swift version` | Swift is not on the `PATH` in this terminal | `. ~/.local/share/swiftly/env.sh` |
 | Transporter: "bundle version must be higher" | The build number was used before | Raise `CFBundleVersion` |
-| Transporter: authentication fails | Wrong key ID or issuer ID, or the key file is not where Transporter looks | Check both IDs and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
-| Pushes from a TestFlight build never arrive | The stack's APNs key is fine, but the device registered as development | Install the TestFlight build again; check More › Settings › Alerts through |
+| Transporter: authentication fails | Wrong IDs, or the key is not where Transporter looks | Check both IDs and `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` |
+| After revoking certificates, `xtool dev` cannot install | xtool's own development certificate was revoked too | Run `xtool dev` again; if it still fails, sign in again with `xtool auth` so xtool sets up a new development certificate |
 
 # Limitations
 
+- The certificate lasts a year and the profile as long as the certificate; renew both (steps 3 to 6)
+  before they expire. Keep `~/.config/marathon/release/` backed up: without `distribution.key`
+  the certificate cannot be used on another machine.
 - Licence: the app is AGPL-3.0-only. dateo, as the holder of all its copyrights, can publish it on
   the App Store. Accepting outside contributions to App Store builds needs a licence exception or
   a contributor agreement first; that question is with legal.
