@@ -56,6 +56,7 @@ enum Lucide: String, CaseIterable, Sendable {
     case wifiOff = "wifi-off"
     case container = "container"
     case moon = "moon"
+    case keyboard = "keyboard"
 
     /// The icon's outline in 24 × 24 units.
     var unitPath: Path {
@@ -827,6 +828,26 @@ enum Lucide: String, CaseIterable, Sendable {
                 p.addCurve(to: CGPoint(x: 12.759, y: 11.24), control1: CGPoint(x: 10.433, y: 6.186), control2: CGPoint(x: 10.784, y: 9.264))
                 p.addCurve(to: CGPoint(x: 20.182, y: 12.085), control1: CGPoint(x: 14.735, y: 13.215), control2: CGPoint(x: 17.813, y: 13.566))
                 p.addCurve(to: CGPoint(x: 20.985, y: 12.486), control1: CGPoint(x: 20.526, y: 11.87), control2: CGPoint(x: 21.007, y: 12.081))
+            }
+        case .keyboard:
+            return Path { p in
+                p.move(to: CGPoint(x: 10, y: 8))
+                p.addLine(to: CGPoint(x: 10.01, y: 8))
+                p.move(to: CGPoint(x: 12, y: 12))
+                p.addLine(to: CGPoint(x: 12.01, y: 12))
+                p.move(to: CGPoint(x: 14, y: 8))
+                p.addLine(to: CGPoint(x: 14.01, y: 8))
+                p.move(to: CGPoint(x: 16, y: 12))
+                p.addLine(to: CGPoint(x: 16.01, y: 12))
+                p.move(to: CGPoint(x: 18, y: 8))
+                p.addLine(to: CGPoint(x: 18.01, y: 8))
+                p.move(to: CGPoint(x: 6, y: 8))
+                p.addLine(to: CGPoint(x: 6.01, y: 8))
+                p.move(to: CGPoint(x: 7, y: 16))
+                p.addLine(to: CGPoint(x: 17, y: 16))
+                p.move(to: CGPoint(x: 8, y: 12))
+                p.addLine(to: CGPoint(x: 8.01, y: 12))
+                p.addRoundedRect(in: CGRect(x: 2, y: 4, width: 20, height: 16), cornerSize: CGSize(width: 2, height: 2))
             }
         }
     }

@@ -1,95 +1,167 @@
-# marathon for iOS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/marathon-wordmark-by-dateo-dark.svg">
+    <img src="docs/images/brand/marathon-wordmark-by-dateo-light.svg" alt="marathon by dateo" width="360">
+  </picture>
+</p>
 
-A native iPhone app for [marathon](https://github.com/dateo/marathon), a product of dateo: answer
-your agents' inbox, watch agents and sessions, read and write conversations, see usage, and manage
-MCP servers and containers. The stack alerts the phone through Apple push notifications when a new
-request lands in the inbox.
+<p align="center"><strong>Answer your agents from your iPhone, even from the lock screen.</strong></p>
 
-The app uses the session broker's UI API (`/api/…`), the same API the web UI uses. Inbox requests
-are rendered from the broker's A2UI v1.0 surfaces, so every kind (decision, question, finished turn,
-`ask_user`, interrupted, startup question) is answered natively.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-1f5fd1" alt="License: AGPL-3.0-only"></a>
+  <img src="https://img.shields.io/badge/iOS-17%2B-1f5fd1" alt="iOS 17 or newer">
+  <img src="https://img.shields.io/badge/Swift-6.2-1f5fd1" alt="Swift 6.2">
+</p>
 
-## Design
+marathon for iOS is the native iPhone app for [marathon](https://github.com/dateo/marathon), the
+self-hosted stack that runs one to five coding agents in Docker and collects everything they wait
+for in one inbox. The app answers that inbox, shows what every agent and session does, lets you
+read and write their conversations, opens an agent's terminal, and shows usage, MCP servers and
+containers. When a new request lands, the stack alerts the phone through Apple's push service,
+and a decision can be allowed or denied right from the notification. The app talks only to your
+own stack, through the same API as marathon's web UI. It is open source (AGPL-3.0) and builds on
+Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 
-The app follows the dateo Design System, as marathon's web UI and stackctl do
-(dateo/marathon `docs/developer/ui-design.md`):
+## What it does
 
-- **Tokens**: every colour from the design system's tokens with its light and dark value
-  (`Sources/Marathon/Brand/Theme.swift`); the top bar is the dark frame (`nav-bg`) in both themes;
-  agents carry their identity colour `chart-N` everywhere.
-- **Type**: IBM Plex Sans for the interface, IBM Plex Mono for data (paths, IDs, code), bundled
-  (SIL OFL 1.1, `Sources/Marathon/Resources/Fonts`).
-- **Icons**: Lucide (ISC), stroke 2, generated as vector shapes from lucide-react's icon data.
-- **Brand**: the marathon mark **Waypoint m**, generated from the brand masters in dateo/marathon
-  `docs/images/brand/` (never redrawn); "by dateo" on the sign-in page and in Settings; the app
-  icon is the small cut in white on a `brand` tile.
-- **Content**: sentence case, the web UI's state words (Decision, Question, Needs you, Working,
-  Idle, …), errors that say what happened and what to do.
+### Answer from your phone
 
-Regenerate the shapes and the icon from a marathon checkout next to this one:
+- **The inbox, natively.** Decisions, questions, finished turns with their open points,
+  `ask_user` questions, interrupted sessions and startup questions. Every request is the
+  broker's [A2UI](docs/developer/developer-guide.md#how-is-an-inbox-request-rendered) v1.0
+  surface, drawn with native controls: text fields, choices as chips or a list, and the answer
+  buttons at the bottom, the primary one first.
+- **Notifications that answer.** A decision has **Allow** and **Deny**, a finished turn has
+  **Reply** with the next prompt; both ask for Face ID or the passcode first. Any other
+  notification opens its request.
+- **Swipe to answer.** In the list, swipe a decision to allow or deny it, or a finished turn to
+  dismiss it (an interrupted session too).
+- **Always current.** While the app is open the inbox is live; the badge counts the open
+  requests, and alerts for requests answered elsewhere disappear.
+
+### Watch your agents
+
+- **Agents.** Every agent in its colour, every session with its state (Working, Needs you, Idle,
+  Background, Sleeping …), the tool it runs right now, and its reported runs. Stop a working
+  session with a swipe.
+- **Conversations.** Your messages, the agent's answers as Markdown with code you can copy, and
+  the steps it took as one line you can open. Write the next prompt, stop a turn, or resume an
+  ended session by writing to it.
+- **Terminal.** The agent's tmux in the app, through the stack's host worker, with a key bar for
+  Esc, Tab, Ctrl, the arrows and the tmux prefix, and a sheet of tmux shortcuts. Detach ends only
+  the view; tmux and the agent keep running.
+- **Sessions and usage.** All sessions, running and ended, with search and filters; resume or
+  delete ended ones. Usage for today, 7 or 30 days: cost per day by agent, plan limits as meters,
+  models and the most expensive sessions, as an estimate at API list prices.
+
+### Run the stack
+
+- **MCP servers.** The stack's MCP servers with their status in every agent; switch one on or
+  off for all agents, check now, or remove a server an agent added itself.
+- **Containers.** State, image freshness and configuration of every service; check for updates,
+  update, restart, show logs, update all and apply the configuration, with the output followed
+  live. Operations that end sessions ask first.
+- **New sessions.** Start a session on any agent from the Inbox or Agents tab.
+
+### Sign in your way
+
+- **Single sign-on first.** When the stack has OIDC set up, **Sign in with SSO** opens your
+  provider in the system sign-in sheet; the stack hands the app a one-time code that only this
+  app can redeem (PKCE). The address is kept, so a later sign-in is one tap.
+- **Sign-in code.** Scan the QR code stackctl shows, paste its link, or type the address. Where
+  the stack allows it, the link's inbox token signs in directly.
+- **Kept on the phone only.** The address and the token or session stay in the keychain, on
+  this device.
+
+## Quick start
+
+On Linux or macOS with xtool set up and the iPhone connected by USB:
 
 ```bash
-python3 -I Scripts/generate_assets.py \
-  --brand ../marathon/docs/images/brand \
-  --lucide ../marathon/broker/webui/node_modules/lucide-react/dist/esm/icons
-Scripts/render_app_icon.sh ../marathon/docs/images/brand/marathon-app-icon.svg
-```
-
-## Build and install with xtool
-
-The project is a Swift package laid out for [xtool](https://github.com/xtool-org/xtool), so it builds
-on Linux without Xcode.
-
-```bash
+git clone https://github.com/dateo/marathon-ios.git
+cd marathon-ios
 xtool setup        # once: Apple ID sign-in and the iOS SDK
 xtool dev          # build, sign and install on the connected iPhone
 ```
 
-- Push notifications need a paid Apple Developer team (the `aps-environment` entitlement in
-  `App.entitlements`).
-- `bundleID` in `xtool.yml` (`com.dateo.marathon`) is the APNs topic and the scheme the single
-  sign-on answer comes back on (`com.dateo.marathon://oidc`).
+Then make the stack reachable from the phone (a VPN such as WireGuard), allow the phone's address
+in `BROKER_ALLOW`, open the app and choose **Sign in with SSO**, or **Scan sign-in code** and scan
+the code stackctl shows (Inbox tab, `W`). Allow notifications when the app asks. The full
+walkthrough is in [Install the app with xtool](docs/how-to/install-the-app-with-xtool.md),
+[Sign in](docs/how-to/sign-in.md) and [Get notifications](docs/how-to/get-notifications.md).
 
-## Sign in
+## Requirements
 
-1. Make the stack reachable from the phone (a VPN such as WireGuard) and allow the phone's address
-   (`BROKER_ALLOW`), see marathon's *Use the web UI from your phone*.
-2. In the app, scan the sign-in code stackctl shows (Inbox tab, `W`), paste its link, or enter
-   the stack's address.
-3. Sign in with **SSO** when the stack has OIDC set up, or with the inbox token when the stack
-   allows it. With SSO the system's sign-in sheet opens the provider; the stack sends a one-time
-   code back to the app, which trades it, with a PKCE verifier only the app knows, for a session
-   (marathon `docs/how-to/sign-in-with-oidc.md`, "Sign in from the iOS app"). When the session
-   ends, the app asks you to sign in again and keeps the address.
-4. Allow notifications. The app registers the phone with the stack (`POST /api/push/register`).
-
-## Notifications
-
-The stack sends them; its owner sets it up with marathon's
-`docs/how-to/get-push-notifications-on-iphone.md`. Check with **More › Settings › Send a test
-notification**.
-
-| Notification | Answer without opening the app |
+| You need | For |
 |---|---|
-| Decision (permission) | **Allow**, **Deny** (Face ID or passcode first) |
-| Finished turn | **Reply** with the next prompt |
-| Others | A tap opens the request |
+| A running [marathon](https://github.com/dateo/marathon) stack | everything the app shows; the app has no data of its own |
+| An iPhone with iOS 17 or newer | running the app |
+| [xtool](https://github.com/xtool-org/xtool) with a Swift 6.2 or newer toolchain, on Linux or macOS | building, signing and installing without Xcode |
+| An Apple ID; for notifications a paid Apple Developer team | signing; the `aps-environment` entitlement |
+| A network path from the phone to the stack, best a VPN | the broker speaks plain HTTP |
+| A host worker on the stack (`stackctl serve` or stackctl open) | Containers, session resume and delete, MCP changes and the terminal |
+| An APNs key on the stack (`BROKER_APNS_*`) | notifications |
 
-While the app is open, the inbox stays live. The badge counts the open requests; alerts for
-requests answered elsewhere are removed.
+## Everyday commands
 
-## Layout
-
-| Folder | What |
+| Command | Does |
 |---|---|
-| `Sources/Marathon/App` | App entry, tabs, `AppModel` (connection, live inbox, session end) |
-| `Sources/Marathon/Brand` | Design tokens, type, generated mark and icons, brand views |
-| `Sources/Marathon/Core` | `BrokerClient`, single sign-on, API models, `JSONValue`, keychain |
-| `Sources/Marathon/A2UI` | Native renderer for the broker's A2UI surfaces |
-| `Sources/Marathon/Push` | APNs registration, notification actions |
-| `Sources/Marathon/Features` | Inbox, Agents, Conversation, Sessions, Usage, MCP, Containers, Settings |
-| `Scripts` | Generators for the mark, the icons and the app icon |
+| `xtool dev` | Build, sign and install on the connected iPhone |
+| `xtool dev build` | Build only |
+| `python3 -I Scripts/generate_assets.py --brand … --lucide …` | Regenerate the marathon mark and the Lucide icons as SwiftUI shapes |
+| `Scripts/render_app_icon.sh …/marathon-app-icon.svg` | Render `Resources/AppIcon.png` from the brand master |
 
-## Not yet
+## How it fits together
 
-- The agent's terminal (the web UI's Terminal page); use the web UI for it.
+- **The app** (SwiftUI, `Sources/Marathon/`) calls the session-broker's UI API (`/api/…`) with
+  `Authorization: Bearer`: the stack's inbox token or the session the broker issued after SSO.
+- **The session-broker** (in marathon) holds the inbox, answers the app's long poll, and sends a
+  push through Apple for every new request.
+- **The host worker** (stackctl on the stack's host) runs container operations, session resume
+  and delete, MCP list changes and the terminal for the app, as it does for the web UI.
+
+The [architecture overview](docs/architecture/overview.md) has the Mermaid diagrams: the parts,
+the [sign-in](docs/architecture/sign-in.md), [notifications](docs/architecture/notifications.md)
+and the [security model](docs/architecture/security.md). All documentation is in
+[docs/](docs/index.md), an [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
+bundle.
+
+## Codebases
+
+marathon for iOS is this repository. The stack it talks to, with the session-broker, stackctl and
+the web UI, is [marathon](https://github.com/dateo/marathon); the stack's side of push and SSO is
+documented there. The mark and the icons are generated from marathon's brand masters and
+lucide-react, see [Assets](docs/developer/assets.md). The terminal uses
+[SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) as a Swift package.
+
+## Security in short
+
+The app talks only to the stack you sign in to. Anyone holding the stack's inbox token or an SSO
+session can approve commands in your agents and open their terminal, so the app keeps either in
+the keychain, readable after the first unlock and never leaving this device, and sends it only as
+a Bearer header. The broker speaks plain HTTP, so reach it over a VPN and keep the phone's address
+in `BROKER_ALLOW`. Allow, Deny and Reply on a notification need Face ID or the passcode. See
+[Security model](docs/architecture/security.md). Report vulnerabilities privately, as
+[SECURITY.md](SECURITY.md) explains.
+
+## Contributing
+
+Questions, bugs and proposals go into [GitHub issues](https://github.com/dateo/marathon-ios/issues);
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a bug and how a change gets in.
+
+```bash
+xtool dev build    # does it compile
+xtool dev          # try it on the phone, against a test broker
+```
+
+The [developer guide](docs/developer/developer-guide.md) explains the parts of the app and how to
+try a change; the interface follows the dateo Design System, see
+[Design](docs/developer/design.md) and the [conventions](docs/developer/conventions.md).
+
+## License
+
+marathon for iOS is free software under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0-only). The fonts, icons and libraries it includes keep their own licences, listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+marathon is a dateo project.

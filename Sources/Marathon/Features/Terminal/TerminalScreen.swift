@@ -1,0 +1,357 @@
+import SwiftTerm
+import SwiftUI
+import UIKit
+
+/// The agent's tmux in the app, as the web UI's Terminal page: the stack's host
+/// worker attaches to tmux in the agent and connects it through the broker:
+///
+///     app ⇄ WebSocket /api/term ⇄ broker ⇄ host worker ⇄ tmux attach
+///
+/// Binary frames are terminal bytes both ways; a text frame
+/// `{"type":"resize","cols":…,"rows":…}` tells the size. Leaving the screen
+/// detaches the view only; tmux and the agent keep running.
+struct TerminalScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let agent: String
+    var pane: String? = nil
+    var title: String? = nil
+
+    @State private var session = TerminalSession()
+    @State private var showShortcuts = false
+
+    var body: some View {
+        TerminalRepresentable(session: session)
+            .background(Theme.navBg)
+            .overlay(alignment: .top) { statusLine }
+            .navigationTitle(title ?? agent)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(title ?? "Terminal").font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
+                            Text(pane.map { "\(agent) · \($0)" } ?? agent).font(.captionText).foregroundStyle(Theme.navFg)
+                        }
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showShortcuts = true } label: { IconView(.keyboard, size: 20) }
+                        .accessibilityLabel("tmux shortcuts")
+                    Button { session.close(); dismiss() } label: { Text("Detach").font(.labelText) }
+                        .accessibilityHint("Ends only this view; tmux keeps running")
+                }
+            }
+            .sheet(isPresented: $showShortcuts) { ShortcutsSheet() }
+            .dateoScreen()
+            .task {
+                guard let client = model.client else { return }
+                session.prepare(client: client, agent: agent, pane: pane)
+            }
+            .onDisappear { session.close() }
+    }
+
+    @ViewBuilder private var statusLine: some View {
+        switch session.state {
+        case .connecting:
+            HStack(spacing: Theme.space(2)) {
+                IconView(.loaderCircle, size: 16, spinning: true)
+                Text("Opening the terminal…").font(.captionText)
+            }
+            .foregroundStyle(Theme.navFg)
+            .padding(Theme.space(3))
+        case .open:
+            EmptyView()
+        case .closed(let reason):
+            VStack(spacing: Theme.space(3)) {
+                Banner(tone: .warning, title: "The terminal ended.", message: reason)
+                Button { session.reconnect() } label: { ButtonLabel("Open it again", icon: .refreshCw) }
+                    .buttonStyle(DateoButtonStyle(role: .standard, fullWidth: false))
+            }
+            .padding(Theme.space(4))
+        }
+    }
+}
+
+// MARK: - Session
+
+@MainActor
+@Observable
+final class TerminalSession: NSObject, TerminalViewDelegate {
+    enum State: Equatable { case connecting, open, closed(String) }
+
+    var state: State = .connecting
+    var ctrl = false
+
+    @ObservationIgnored weak var view: TerminalView?
+    @ObservationIgnored private var client: BrokerClient?
+    @ObservationIgnored private var agent = ""
+    @ObservationIgnored private var pane: String?
+    @ObservationIgnored private var socket: URLSessionWebSocketTask?
+    @ObservationIgnored private var size = (cols: 80, rows: 24)
+    @ObservationIgnored private var sized = false
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    func prepare(client: BrokerClient, agent: String, pane: String?) {
+        self.client = client
+        self.agent = agent
+        self.pane = pane
+        // Connect once the view knows its size; if layout reports none, use 80 × 24.
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            if socket == nil, state == .connecting { connect() }
+        }
+        if sized { connect() }
+    }
+
+    func attach(_ view: TerminalView) {
+        self.view = view
+        observer = NotificationCenter.default.addObserver(forName: .terminalViewControlModifierReset, object: view, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.ctrl = false }
+        }
+    }
+
+    private func connect() {
+        guard socket == nil, let client else { return }
+        var c = URLComponents(url: client.config.baseURL, resolvingAgainstBaseURL: false)!
+        c.scheme = c.scheme == "https" ? "wss" : "ws"
+        c.path = "/api/term"
+        c.queryItems = [URLQueryItem(name: "agent", value: agent)]
+            + (pane.map { [URLQueryItem(name: "pane", value: $0)] } ?? [])
+            + [URLQueryItem(name: "cols", value: String(size.cols)), URLQueryItem(name: "rows", value: String(size.rows))]
+        var req = URLRequest(url: c.url!)
+        req.setValue("Bearer \(client.config.token)", forHTTPHeaderField: "Authorization")
+        let task = URLSession.shared.webSocketTask(with: req)
+        socket = task
+        state = .connecting
+        task.resume()
+        receive(task)
+        // The first frame tells whether the host worker opened the terminal.
+        task.sendPing { [weak self] error in
+            Task { @MainActor in
+                guard let self, self.socket === task else { return }
+                if error == nil, self.state == .connecting { self.state = .open; self.view?.becomeFirstResponder() }
+            }
+        }
+    }
+
+    private func receive(_ task: URLSessionWebSocketTask) {
+        task.receive { [weak self] result in
+            Task { @MainActor in
+                guard let self, self.socket === task else { return }
+                switch result {
+                case .success(let message):
+                    if self.state != .open { self.state = .open; self.view?.becomeFirstResponder() }
+                    if case .data(let d) = message { self.view?.feed(byteArray: ArraySlice([UInt8](d))) }
+                    self.receive(task)
+                case .failure:
+                    self.ended(task)
+                }
+            }
+        }
+    }
+
+    private func ended(_ task: URLSessionWebSocketTask) {
+        let reason = task.closeReason.flatMap { String(data: $0, encoding: .utf8) }.flatMap { $0.isEmpty ? nil : $0 }
+        socket = nil
+        if case .closed = state { return }
+        state = .closed(reason ?? "The connection to the stack ended, or the host worker (stackctl serve) did not open the terminal. tmux keeps running in the agent.")
+    }
+
+    func reconnect() {
+        socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        connect()
+    }
+
+    func close() {
+        guard let s = socket else { return }
+        socket = nil
+        s.cancel(with: .normalClosure, reason: "detached".data(using: .utf8))
+        state = .closed("Detached. tmux keeps running in the agent.")
+    }
+
+    /// Bytes from the keyboard or the key bar to tmux.
+    func send(_ bytes: [UInt8]) {
+        guard let socket, state == .open else { return }
+        socket.send(.data(Data(bytes))) { _ in }
+    }
+
+    func send(_ text: String) { send(Array(text.utf8)) }
+
+    func toggleCtrl() {
+        ctrl.toggle()
+        view?.controlModifier = ctrl
+    }
+
+    // MARK: TerminalViewDelegate
+
+    func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        send(Array(data))
+    }
+
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+        guard newCols > 0, newRows > 0 else { return }
+        size = (newCols, newRows)
+        sized = true
+        if let socket, state == .open {
+            let json = "{\"type\":\"resize\",\"cols\":\(newCols),\"rows\":\(newRows)}"
+            socket.send(.string(json)) { _ in }
+        } else if socket == nil, client != nil, state == .connecting {
+            connect()
+        }
+    }
+
+    func setTerminalTitle(source: TerminalView, title: String) {}
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+    func scrolled(source: TerminalView, position: Double) {}
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+}
+
+// MARK: - The SwiftTerm view
+
+private struct TerminalRepresentable: UIViewRepresentable {
+    var session: TerminalSession
+
+    func makeUIView(context: Context) -> TerminalView {
+        let font = UIFont(name: Plex.mono, size: 13) ?? .monospacedSystemFont(ofSize: 13, weight: .regular)
+        let view = TerminalView(frame: .zero, font: font)
+        view.terminalDelegate = session
+        // The frame's colours: `nav-bg` ground, the dark theme's `fg` text, `brand` caret.
+        view.nativeBackgroundColor = UIColor(hex: 0x0F1724)
+        view.nativeForegroundColor = UIColor(hex: 0xE8ECF2)
+        view.caretColor = UIColor(hex: 0x5C95F2)
+        view.keyboardAppearance = .dark
+        view.optionAsMetaKey = true
+        view.inputAccessoryView = KeyBarHost(session: session)
+        session.attach(view)
+        return view
+    }
+
+    func updateUIView(_ view: TerminalView, context: Context) {}
+}
+
+// MARK: - Key bar: what phone keyboards lack
+
+/// Esc, Tab, Ctrl (sticky), ^C, the tmux prefix ^B, arrows and page keys, as on the web.
+private struct KeyBar: View {
+    var session: TerminalSession
+
+    static let keys: [(String, String?)] = [
+        ("Esc", "\u{1b}"), ("Tab", "\t"), ("Ctrl", nil), ("^C", "\u{03}"), ("^B", "\u{02}"),
+        ("←", "\u{1b}[D"), ("↑", "\u{1b}[A"), ("↓", "\u{1b}[B"), ("→", "\u{1b}[C"),
+        ("PgUp", "\u{1b}[5~"), ("PgDn", "\u{1b}[6~"),
+    ]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Self.keys, id: \.0) { label, seq in
+                    let on = seq == nil && session.ctrl
+                    Button {
+                        if let seq { session.send(seq) } else { session.toggleCtrl() }
+                        Haptics.selection()
+                    } label: {
+                        Text(label)
+                            .font(.custom(Plex.monoMedium, size: 15, relativeTo: .body))
+                            .frame(minWidth: 40, minHeight: 36)
+                            .padding(.horizontal, 6)
+                            .foregroundStyle(on ? Color(uiColor: UIColor(hex: 0x0A1222)) : .white)
+                            .background(on ? Color(uiColor: UIColor(hex: 0x5C95F2)) : Color.white.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Color.white.opacity(0.18), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Self.spoken(label))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Theme.space(2))
+            .padding(.vertical, 4)
+        }
+        .background(Theme.navBg)
+    }
+
+    static func spoken(_ label: String) -> String {
+        switch label {
+        case "←": return "Left"
+        case "↑": return "Up"
+        case "↓": return "Down"
+        case "→": return "Right"
+        case "^C": return "Control C"
+        case "^B": return "Control B, the tmux prefix"
+        case "PgUp": return "Page up"
+        case "PgDn": return "Page down"
+        case "Esc": return "Escape"
+        default: return label
+        }
+    }
+}
+
+/// Hosts the SwiftUI key bar as the keyboard's accessory view.
+private final class KeyBarHost: UIInputView {
+    private let host: UIHostingController<KeyBar>
+
+    init(session: TerminalSession) {
+        host = UIHostingController(rootView: KeyBar(session: session))
+        super.init(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 48), inputViewStyle: .keyboard)
+        allowsSelfSizing = true
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
+            host.view.heightAnchor.constraint(equalToConstant: 48),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+}
+
+// MARK: - Shortcuts
+
+private struct ShortcutsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    static let groups: [(String, [(String, String)])] = [
+        ("Leave", [("Detach", "back to the app; tmux keeps running"), ("^b d", "detach (same)")]),
+        ("Windows", [("^b C", "new agent session window"), ("^b c", "new shell window"), ("^b n / p", "next / previous"), ("^b 0…9 / w", "go to / pick")]),
+        ("Panes", [("^b % / \"", "split │ / ─"), ("^b ←↑→↓", "move to pane"), ("^b z / x", "zoom / close")]),
+        ("Scroll", [("^b [", "scroll (q ends)"), ("PgUp / PgDn", "in scroll mode")]),
+        ("The agent", [("Esc", "interrupt the agent"), ("Esc Esc", "rewind / edit"), ("/", "slash commands")]),
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("^b means Ctrl-b, then the key. On the key bar: ^B, then the key.")
+                        .font(.captionText).foregroundStyle(Theme.fgMuted)
+                }
+                .dateoRow()
+                ForEach(Self.groups, id: \.0) { title, rows in
+                    Section {
+                        ForEach(rows, id: \.0) { key, what in
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.space(3)) {
+                                Text(key).font(.data).foregroundStyle(Theme.fg).frame(width: 110, alignment: .leading)
+                                Text(what).font(.tableText).foregroundStyle(Theme.fgMuted)
+                            }
+                        }
+                    } header: { SectionHeader(title) }
+                    .dateoRow()
+                }
+            }
+            .dateoList()
+            .navigationTitle("tmux shortcuts")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.font(.labelText) }
+            }
+            .dateoScreen()
+        }
+    }
+}
