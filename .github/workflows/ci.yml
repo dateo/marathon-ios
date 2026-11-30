@@ -77,3 +77,32 @@ jobs:
           xcodebuild -scheme Marathon -destination 'generic/platform=iOS' \
             -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -n 40
           test "${PIPESTATUS[0]}" -eq 0
+
+      # The icon catalog App Store Connect requires (error 91111). Only
+      # Xcode's actool can compile it, so it is made here from
+      # Resources/AppIcon.png and downloaded for the release, which is built
+      # and signed on Linux (docs/developer/release.md). Nothing is signed here.
+      - name: App icon catalog
+        run: |
+          xc=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -n 1)
+          sudo xcode-select -s "$xc"
+          xcodebuild -version
+          set_dir="$RUNNER_TEMP/icon/AppIcon.xcassets/AppIcon.appiconset"
+          mkdir -p "$set_dir" "$RUNNER_TEMP/app-icon-catalog"
+          cp Resources/AppIcon.png "$set_dir/"
+          printf '{"info":{"author":"xcode","version":1}}' > "$RUNNER_TEMP/icon/AppIcon.xcassets/Contents.json"
+          printf '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$set_dir/Contents.json"
+          xcrun actool "$RUNNER_TEMP/icon/AppIcon.xcassets" \
+            --compile "$RUNNER_TEMP/app-icon-catalog" \
+            --platform iphoneos --minimum-deployment-target 17.0 \
+            --target-device iphone --target-device ipad \
+            --app-icon AppIcon \
+            --output-partial-info-plist "$RUNNER_TEMP/app-icon-catalog/partial.plist" \
+            --output-format human-readable-text
+          ls -la "$RUNNER_TEMP/app-icon-catalog"
+          test -s "$RUNNER_TEMP/app-icon-catalog/Assets.car"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-icon-catalog
+          path: ${{ runner.temp }}/app-icon-catalog/
+          if-no-files-found: error
