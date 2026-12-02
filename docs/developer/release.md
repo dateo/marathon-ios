@@ -188,11 +188,13 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    ```bash
    . ~/.local/share/swiftly/env.sh
    cd ~/src/github.com/dateo/marathon-ios
-   DIST_P12=~/.config/marathon/release/distribution.p12 \
-   DIST_P12_PASSWORD_FILE=~/.config/marathon/release/distribution.pass \
-   PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
    Scripts/release-appstore.sh --no-upload
    ```
+
+   The script reads `distribution.p12`, `distribution.pass` and
+   `marathon_AppStore.mobileprovision` from `~/.config/marathon/release/`. To use other files,
+   set `DIST_P12`, `DIST_P12_PASSWORD_FILE` or `PROFILE` to their paths, or
+   `MARATHON_RELEASE_DIR` to another folder holding all three.
 
    It prints `release: profile read`, builds, adds what Xcode would add (a line like
    `release: iOS 26.1 SDK (…), Xcode 2610 (…)`), signs and ends with
@@ -202,12 +204,9 @@ The folder now holds `distribution.key`, `.csr`, `.cer`, `.pem`, `.p12`, `.pass`
    the SDK version in the binary and the `DT…` build keys in `Info.plist` from xtool's Xcode SDK,
    and the icon catalog from `Release/app-icon-catalog` (When the app icon changes).
 
-4. **Upload:** the same command without `--no-upload`, plus the API key's IDs:
+4. **Upload:** the same command without `--no-upload`, with the API key's IDs:
 
    ```bash
-   DIST_P12=~/.config/marathon/release/distribution.p12 \
-   DIST_P12_PASSWORD_FILE=~/.config/marathon/release/distribution.pass \
-   PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
    ASC_KEY_ID=<KEY ID> ASC_ISSUER_ID=<ISSUER ID> \
    Scripts/release-appstore.sh
    ```
