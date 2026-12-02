@@ -59,9 +59,13 @@ struct SessionsView: View {
                         }
                     }
                     .swipeActions {
-                        if s.live == nil, !s.id.isEmpty, workerConnected {
+                        // A running session can be deleted once its turn has finished:
+                        // the host worker ends it first. Resume needs an ended one.
+                        if !s.id.isEmpty, workerConnected, !working(s) {
                             Button(role: .destructive) { confirmDelete = s } label: { Label("Delete", lucide: .trash2) }
                                 .tint(Theme.danger)
+                        }
+                        if s.live == nil, !s.id.isEmpty, workerConnected {
                             Button { Task { await run("session_resume", s) } } label: { Label("Resume", lucide: .play) }
                                 .tint(Theme.brand)
                         }
@@ -100,13 +104,22 @@ struct SessionsView: View {
         .confirmationDialog("Delete this session?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                             titleVisibility: .visible, presenting: confirmDelete) { s in
             Button("Delete the session", role: .destructive) { Task { await run("session_delete", s) } }
-        } message: { s in Text("“\(s.label)” and its transcript are removed from \(s.agent). This cannot be undone.") }
+        } message: { s in
+            Text((s.live != nil ? "The session is still running: it is ended and its tmux pane closed. " : "")
+                 + "“\(s.label)” and its transcript are removed from \(s.agent). This cannot be undone.")
+        }
         .renameSession($renaming) { Task { await load() } }
         .navigationTitle("Sessions")
         .brandToolbar()
         .refreshable { await load() }
         .polling(every: 10) { await load() }
         .dateoScreen()
+    }
+
+    /// Running and working on a turn: the broker refuses to delete it.
+    private func working(_ s: StoredSession) -> Bool {
+        guard let live = s.live else { return false }
+        return (activity["\(s.agent)/\(s.id)"]?.status ?? live.status) == "busy"
     }
 
     /// The state the web UI shows, merged from the agents' live activity.
