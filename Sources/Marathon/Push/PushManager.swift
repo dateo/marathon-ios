@@ -103,10 +103,12 @@ final class PushManager {
     }
 
     /// `development` or `production`, from the provisioning profile the app was
-    /// signed with (xtool development builds use the APNs sandbox).
+    /// signed with (xtool development builds use the APNs sandbox). App Store and
+    /// TestFlight installs carry no embedded profile and always use production.
     static let apsEnvironment: String = {
-        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
-              let data = try? Data(contentsOf: url),
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
+        else { return "production" }
+        guard let data = try? Data(contentsOf: url),
               let text = String(data: data, encoding: .isoLatin1),
               let key = text.range(of: "<key>aps-environment</key>"),
               let open = text.range(of: "<string>", range: key.upperBound..<text.endIndex),
