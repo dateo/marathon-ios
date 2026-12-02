@@ -58,12 +58,36 @@ so alerts keep arriving until the next sign-in.
 
 # What can a notification do?
 
-The broker puts a category on each push. The app registers two:
+The broker puts a category on each push. The app registers these:
 
 | Category | Actions | Sent as |
 |---|---|---|
 | `MARATHON_PERMISSION` | **Allow**, **Deny** (destructive) | `permission.allow` with an empty context, `permission.deny` with an empty `reason` |
 | `MARATHON_IDLE` | **Reply**, a text field with **Send** | `idle.reply` with the typed text as `prompt`, no open points or choices; empty text sends nothing |
+| `MARATHON_YESNO` | **Yes**, **No** | the payload's `quick[0]` or `quick[1]` |
+| `MARATHON_PICK2` … `MARATHON_PICK4` | **1** … **4** | the payload's `quick[n]` |
+| `MARATHON_IDLE_YESNO` | **Yes**, **No**, **Reply** | `quick[0]`, `quick[1]`; Reply as in `MARATHON_IDLE` |
+| `MARATHON_IDLE_PICK2`, `MARATHON_IDLE_PICK3` | **1** … **3**, **Reply** | `quick[n]`; Reply as in `MARATHON_IDLE` |
+
+## Quick answers
+
+iOS shows only the buttons of a category the app registered before the push arrived, so a
+button cannot carry a question's own option. The broker therefore picks one of the fixed
+categories above and puts, in the payload's `quick` list, the A2UI action each button sends
+(`{"name", "context"}`, in button order). The app sends it as it is (`QUICK0` … `QUICK3`),
+so the broker alone decides what an answer means. For the numbered categories the alert
+body is the question, then one line per option (`1  Both`).
+
+The broker sends quick answers for:
+
+- a finished turn in tmux with exactly one open point that has options: yes/no, or a choice
+  of two or three (Reply takes the fourth button);
+- the agent's question (`AskUserQuestion`) with one single-choice question of two to four options;
+- an `ask_user` question of kind `confirm`, or `choice` with two to four options;
+- a startup question with two to four choices.
+
+Anything else keeps its kind's category. iOS shows at most four buttons. A payload with
+quick answers over 3,800 bytes is sent without them, because APNs refuses more than 4 KB.
 
 Every action has `authenticationRequired`, so iOS asks for Face ID or the passcode first. The
 action is sent from the background with the stored token or session, then the inbox is
@@ -89,7 +113,7 @@ and shows Apple's answer per device.
 # Citations
 
 1. `Sources/Marathon/Push/PushManager.swift`: authorization, registration body, `apsEnvironment`, categories and actions, test.
-2. `Sources/Marathon/Push/AppDelegate.swift`: launch registration, foreground presentation, actions, "Answer not sent".
+2. `Sources/Marathon/Push/AppDelegate.swift`: launch registration, foreground presentation, actions and quick answers, "Answer not sent".
 3. `Sources/Marathon/App/AppModel.swift`: `syncNotifications`, `signOut`.
 4. `Sources/Marathon/Features/Settings/SettingsView.swift`: the status section.
 5. `App.entitlements`, `Info.plist`: `aps-environment`, `remote-notification`.

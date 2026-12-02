@@ -26,6 +26,12 @@ final class PushManager {
     static let denyAction = "DENY"
     static let replyAction = "REPLY"
 
+    /// Quick answers: button n sends the payload's `quick[n]`, the A2UI action the
+    /// broker chose for it (broker/pushanswer.go). iOS shows only buttons that were
+    /// registered before the push arrived, so the labels are fixed: Yes and No, or
+    /// 1 to 4 with the options numbered in the alert body.
+    static let quickActionPrefix = "QUICK"
+
     func registerCategories() {
         let allow = UNNotificationAction(identifier: Self.allowAction, title: "Allow",
                                          options: [.authenticationRequired])
@@ -34,10 +40,25 @@ final class PushManager {
         let reply = UNTextInputNotificationAction(identifier: Self.replyAction, title: "Reply",
                                                   options: [.authenticationRequired],
                                                   textInputButtonTitle: "Send", textInputPlaceholder: "Next prompt…")
-        let categories: Set<UNNotificationCategory> = [
+        func quick(_ titles: [String]) -> [UNNotificationAction] {
+            titles.enumerated().map { i, title in
+                UNNotificationAction(identifier: "\(Self.quickActionPrefix)\(i)", title: title, options: [.authenticationRequired])
+            }
+        }
+        func numbers(_ n: Int) -> [String] { (1...n).map(String.init) }
+        var categories: Set<UNNotificationCategory> = [
             UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.idleCategory, actions: [reply], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "MARATHON_YESNO", actions: quick(["Yes", "No"]), intentIdentifiers: []),
+            UNNotificationCategory(identifier: "MARATHON_IDLE_YESNO", actions: quick(["Yes", "No"]) + [reply], intentIdentifiers: []),
         ]
+        for n in 2...4 {
+            categories.insert(UNNotificationCategory(identifier: "MARATHON_PICK\(n)", actions: quick(numbers(n)), intentIdentifiers: []))
+        }
+        for n in 2...3 { // Reply takes the fourth button
+            categories.insert(UNNotificationCategory(identifier: "MARATHON_IDLE_PICK\(n)", actions: quick(numbers(n)) + [reply],
+                                                     intentIdentifiers: []))
+        }
         UNUserNotificationCenter.current().setNotificationCategories(categories)
     }
 
