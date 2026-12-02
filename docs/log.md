@@ -1,5 +1,9 @@
 # Documentation update log
 
+## 2026-12-02
+
+* **Update**: Questions with a few options can be answered from the notification: **Yes** and **No**, or **1** to **4** with the options numbered in the text. The app registers the categories `MARATHON_YESNO`, `MARATHON_PICK2` … `4`, `MARATHON_IDLE_YESNO` and `MARATHON_IDLE_PICK2` … `3`, and sends the action the broker put in the payload's `quick` list for the button ([notifications](architecture/notifications.md), [Answer from the phone](how-to/answer-from-the-phone.md)).
+
 ## 2026-11-30
 
 * **Creation**: [Privacy policy](privacy-policy.md) (the App Store's privacy policy URL) and [App Store listing](developer/app-store-listing.md) with every field ready to paste; [How do I release the app?](developer/release.md) links Apple's pages at every step.

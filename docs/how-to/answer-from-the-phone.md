@@ -1,7 +1,7 @@
 ---
 type: Howto
 title: "How do I answer from the phone?"
-description: "Answer decisions, questions, finished turns, ask_user questions, interrupted sessions and startup questions in the Inbox tab, with a swipe, or from the notification with Allow, Deny and Reply."
+description: "Answer decisions, questions, finished turns, ask_user questions, interrupted sessions and startup questions in the Inbox tab, with a swipe, or from the notification with Allow, Deny, Reply, Yes and No, or a numbered option."
 tags: [howto, inbox, a2ui, notifications, answer]
 aliases: [inbox, permission, allow, deny, reply, open points]
 status: stable
@@ -70,7 +70,14 @@ Swipe a row to the left:
 Long-press the notification (or pull it down) to see its actions:
 
 - a decision has **Allow** and **Deny**;
-- a finished turn has **Reply**: type the next prompt and tap **Send**.
+- a finished turn has **Reply**: type the next prompt and tap **Send**;
+- a question with a few options has one button per option: **Yes** and **No**, or **1** to
+  **4** with the options numbered in the notification's text. This covers a finished turn with
+  exactly one open point that has options (plus **Reply**), the agent's question with one
+  single-choice question, an `ask_user` yes/no or choice, and a startup question.
+
+A question with several open points, more options or a free answer has no answer buttons:
+tap it to answer in the app.
 
 iOS asks for Face ID or the passcode before it runs the action, also when the phone is
 unlocked. Any other notification opens the request when you tap it. When an answer cannot be

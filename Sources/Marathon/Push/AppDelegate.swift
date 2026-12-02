@@ -1,8 +1,9 @@
 import UIKit
 import UserNotifications
 
-/// APNs callbacks and notification handling: a tap opens the request, Allow,
-/// Deny and Reply answer it without opening the app.
+/// APNs callbacks and notification handling: a tap opens the request; Allow,
+/// Deny, Reply and the quick answers (Yes, No, 1 to 4) answer it without opening
+/// the app.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -41,6 +42,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         guard let itemId = info["itemId"] as? String else { completionHandler(); return }
         let action = response.actionIdentifier
         let typed = (response as? UNTextInputNotificationResponse)?.userText
+        // A quick answer (QUICK0…QUICK3): the action the broker put in the payload for this button.
+        let quick = action.hasPrefix(PushManager.quickActionPrefix)
+            ? Int(action.dropFirst(PushManager.quickActionPrefix.count)).flatMap { Self.quickAnswer(info, $0) } : nil
 
         Task { @MainActor in
             defer { completionHandler() }
@@ -54,11 +58,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 let text = (typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { return }
                 await Self.answer(itemId, "idle.reply", "reply", ["open": [], "choice": [], "prompt": .string(text)])
+            case let a where a.hasPrefix(PushManager.quickActionPrefix):
+                // Sent as it is: the broker alone decides what the answer means.
+                guard let quick, let name = quick["name"]?.string else { return }
+                await Self.answer(itemId, name, "push", quick["context"] ?? [:])
             default:
                 model.tab = .inbox
                 model.inboxPath = [itemId]
             }
         }
+    }
+
+    /// The payload's quick answer n, `{name, context}`.
+    static func quickAnswer(_ info: [AnyHashable: Any], _ n: Int) -> JSONValue? {
+        guard let list = info["quick"], JSONSerialization.isValidJSONObject(list),
+              let data = try? JSONSerialization.data(withJSONObject: list),
+              let value = try? JSONDecoder().decode(JSONValue.self, from: data)
+        else { return nil }
+        return value[n]
     }
 
     /// Sends an answer from a notification; if it fails, says so in a new
