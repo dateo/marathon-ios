@@ -13,11 +13,11 @@
 #      API with an App Store Connect API key (no Transporter needed).
 #
 # Nothing secret is stored here: the certificate, its password, the profile
-# and the API key come from your machine, by path.
+# and the API key come from your machine, by path. The certificate, its
+# password and the profile are read from ~/.config/marathon/release/ unless
+# DIST_P12, DIST_P12_PASSWORD_FILE or PROFILE name other files (or
+# MARATHON_RELEASE_DIR another folder):
 #
-#   DIST_P12=~/.config/marathon/release/distribution.p12 \
-#   DIST_P12_PASSWORD_FILE=~/.config/marathon/release/distribution.pass \
-#   PROFILE=~/.config/marathon/release/marathon_AppStore.mobileprovision \
 #   ASC_KEY_ID=ABC123DEFG ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000 \
 #   Scripts/release-appstore.sh [--no-upload]
 #
@@ -30,9 +30,10 @@ upload=1
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-: "${DIST_P12:?path to the Apple Distribution certificate (.p12)}"
-: "${DIST_P12_PASSWORD_FILE:?path to a file holding the .p12 password}"
-: "${PROFILE:?path to the App Store provisioning profile (.mobileprovision)}"
+release_dir=${MARATHON_RELEASE_DIR:-$HOME/.config/marathon/release}
+DIST_P12=${DIST_P12:-$release_dir/distribution.p12}
+DIST_P12_PASSWORD_FILE=${DIST_P12_PASSWORD_FILE:-$release_dir/distribution.pass}
+PROFILE=${PROFILE:-$release_dir/marathon_AppStore.mobileprovision}
 for f in "$DIST_P12" "$DIST_P12_PASSWORD_FILE" "$PROFILE"; do
 	[[ -f "$f" ]] || { echo "release: $f does not exist (see docs/developer/release.md, Before you start)" >&2; exit 1; }
 done

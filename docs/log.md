@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+* **Update**: `Scripts/release-appstore.sh` reads the certificate, its password and the profile from `~/.config/marathon/release/` by default, so a release needs only `ASC_KEY_ID` and `ASC_ISSUER_ID`; `DIST_P12`, `DIST_P12_PASSWORD_FILE`, `PROFILE` or `MARATHON_RELEASE_DIR` still choose other files ([How do I release the app?](developer/release.md)).
 * **Update**: Questions with a few options can be answered from the notification: **Yes** and **No**, or **1** to **4** with the options numbered in the text. The app registers the categories `MARATHON_YESNO`, `MARATHON_PICK2` … `4`, `MARATHON_IDLE_YESNO` and `MARATHON_IDLE_PICK2` … `3`, and sends the action the broker put in the payload's `quick` list for the button ([notifications](architecture/notifications.md), [Answer from the phone](how-to/answer-from-the-phone.md)).
 
 ## 2026-11-30
