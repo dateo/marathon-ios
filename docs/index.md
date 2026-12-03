@@ -1,5 +1,6 @@
 ---
 okf_version: "0.2"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 ---
 
 # marathon for iOS documentation

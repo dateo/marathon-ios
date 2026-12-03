@@ -5,7 +5,8 @@ description: "Make a standing team from agents, choose its leader and how it may
 tags: [howto, teams, channels, phei]
 aliases: [team, leader, spawn, channel]
 status: stable
-timestamp: "2026-11-30T12:00:00Z"
+timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Sources/Marathon/Features/Teams/TeamsView.swift
   - Sources/Marathon/Features/Teams/ChannelsView.swift
@@ -60,3 +61,9 @@ The team card shows its members with their role (leader or member), what each se
 
 - Adding a channel is done on the host (`phei/channels.yaml`, `phei/phei.env`, then
   `./scripts/phei-config.py && docker compose up -d --force-recreate phei`), not in the app.
+
+# Citations
+
+1. `Sources/Marathon/Features/Teams/TeamsView.swift`: the Teams page, starting a session in a team, adding and taking out sessions.
+2. `Sources/Marathon/Features/Teams/ChannelsView.swift`: the Channels page.
+3. `Sources/Marathon/Features/Agents/AgentsView.swift`: where a session shows its team.

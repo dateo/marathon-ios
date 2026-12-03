@@ -6,6 +6,7 @@ tags: [developer, build, swiftui, a2ui, workflow]
 aliases: [development, contributing, code tour]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Package.swift
   - xtool.yml

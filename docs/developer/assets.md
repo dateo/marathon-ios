@@ -6,6 +6,7 @@ tags: [developer, assets, brand, icons, lucide]
 aliases: [generate assets, app icon, icons, mark]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Scripts/generate_assets.py
   - Scripts/render_app_icon.sh

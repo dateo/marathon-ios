@@ -6,6 +6,7 @@ tags: [howto, notifications, push, apns]
 aliases: [push, apns, alerts, badge]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Sources/Marathon/Push/PushManager.swift
   - Sources/Marathon/Push/AppDelegate.swift
