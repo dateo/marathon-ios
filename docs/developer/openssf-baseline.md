@@ -5,8 +5,8 @@ description: "How the iPhone app meets each control of the OpenSSF Open Source P
 tags: [security, openssf, baseline, governance, ci]
 aliases: [osps baseline, security baseline]
 status: stable
-timestamp: "2026-12-03T12:00:00Z"
-generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
+timestamp: "2026-12-03T14:15:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T14:15:00Z"}
 sources:
   - .github/workflows/ci.yml
   - .github/rulesets/main.json
@@ -63,7 +63,7 @@ written down as code (`.github/rulesets/main.json`, `.github/about.json`) and ap
 | OSPS-QA-04.01 | List of the project's codebases | README "Codebases" and `security-insights.yml`: this repository and [marathon](https://github.com/dateo/marathon), the stack it connects to. |
 | OSPS-QA-05.01 | No generated executable artifacts in Git | Build output (`.build/`, `xtool/`, `.ipa`) is ignored; CI fails if it is committed. The generated Swift sources (`Sources/Marathon/Brand/LucideIcons.swift`, `MarathonMark.swift`) are readable source, produced by `Scripts/generate_assets.py`. |
 | OSPS-QA-05.02 | No unreviewable binary artifacts in Git | No compiled binaries or libraries; CI rejects executables. One compiled file is kept on purpose: the App Store icon catalog `Release/app-icon-catalog/Assets.car`, which the Linux release needs and only Xcode's `actool` can make. It is reproducible and checked: `Scripts/build_icon_catalog.sh` builds it, `source.sha256`, `catalog.sha256` and `build-info.txt` record its input, its files and the Xcode used, and CI and the release script verify them ([Why is the icon catalog in Git?](release.md#why-is-the-icon-catalog-in-git)). The other binary files are the app icon (`Resources/AppIcon.png`, rendered by `Scripts/render_app_icon.sh`) and the IBM Plex fonts (SIL OFL 1.1), which the control does not cover. |
-| OSPS-VM-02.01 | Security contacts in the documentation | [SECURITY.md](../../SECURITY.md): private reports through GitHub's "Report a vulnerability". |
+| OSPS-VM-02.01 | Security contacts in the documentation | [SECURITY.md](../../SECURITY.md): private reports through GitHub's "Report a vulnerability", or by e-mail to <info+security@dateo.io>; `security-insights.yml` names the same contact. |
 
 # Which settings does GitHub need?
 
@@ -94,6 +94,19 @@ OSPS-AC-03.01 until then, although every direct push is refused.
 4. Signed out, the repository page shows the About description and topics, **Security › Report a
    vulnerability** is offered and **Issues › New issue** offers the bug report form.
 5. A direct push to `main` is refused.
+
+# What did the last check show?
+
+On 2026-12-03 the settings that the files cannot show were read from the GitHub API
+(`gh api`):
+
+- private vulnerability reporting is enabled
+  (`repos/dateo/marathon-ios/private-vulnerability-reporting`);
+- secret scanning and push protection are enabled (`security_and_analysis` of the repository);
+- ruleset `main` (ID 28389705) is active on `~DEFAULT_BRANCH` with no bypass actors
+  (OSPS-AC-03.01, OSPS-AC-03.02);
+- the dateo organisation requires two-factor authentication (OSPS-AC-01.01) and its default
+  repository permission is `read` (OSPS-AC-02.01).
 
 # What keeps it true?
 

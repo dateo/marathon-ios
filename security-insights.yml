@@ -1,7 +1,7 @@
 header:
   schema-version: 2.2.0
-  last-updated: '2026-11-30'
-  last-reviewed: '2026-11-30'
+  last-updated: '2026-12-03'
+  last-reviewed: '2026-12-03'
   url: https://raw.githubusercontent.com/dateo/marathon-ios/main/security-insights.yml
   comment: >
     Security Insights for marathon for iOS, read by OpenSSF Baseline tooling.
