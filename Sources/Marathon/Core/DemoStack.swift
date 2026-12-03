@@ -68,6 +68,7 @@ actor DemoStack {
             applyTitles()
             return json(["ok": true])
         case ("GET", "/api/sessions"): return json(sessionsReport())
+        case ("GET", "/api/transcribe"): return json(["on": false, "web": false, "app": true])
         case ("GET", "/api/usage"): return json(usage())
         case ("GET", "/api/mcp"): return json(mcp())
         case ("POST", "/api/mcp/check"): return json(["asked": ["agent-1", "agent-2"]])
