@@ -5,7 +5,7 @@ description: "How the iPhone app meets each control of the OpenSSF Open Source P
 tags: [security, openssf, baseline, governance, ci]
 aliases: [osps baseline, security baseline]
 status: stable
-timestamp: "2026-11-30T12:00:00Z"
+timestamp: "2026-12-03T12:00:00Z"
 sources:
   - .github/workflows/ci.yml
   - .github/rulesets/main.json
@@ -19,6 +19,8 @@ sources:
   - Package.resolved
   - SECURITY.md
   - CONTRIBUTING.md
+  - Scripts/build_icon_catalog.sh
+  - Release/app-icon-catalog/catalog.sha256
 ---
 
 # OpenSSF Baseline Level 1
@@ -59,7 +61,7 @@ written down as code (`.github/rulesets/main.json`, `.github/about.json`) and ap
 | OSPS-QA-02.01 | List of direct dependencies | `Package.swift` (SwiftTerm, the only package dependency) with `Package.resolved` pinning its exact revision; the bundled fonts and icon data are listed in THIRD-PARTY-NOTICES.md; the scripts use the Python standard library only. |
 | OSPS-QA-04.01 | List of the project's codebases | README "Codebases" and `security-insights.yml`: this repository and [marathon](https://github.com/dateo/marathon), the stack it connects to. |
 | OSPS-QA-05.01 | No generated executable artifacts in Git | Build output (`.build/`, `xtool/`, `.ipa`) is ignored; CI fails if it is committed. The generated Swift sources (`Sources/Marathon/Brand/LucideIcons.swift`, `MarathonMark.swift`) are readable source, produced by `Scripts/generate_assets.py`. |
-| OSPS-QA-05.02 | No unreviewable binary artifacts in Git | No compiled binaries or libraries; CI rejects executables. The only binary files are the app icon (`Resources/AppIcon.png`, rendered by `Scripts/render_app_icon.sh`) and the IBM Plex fonts (SIL OFL 1.1), which the control does not cover. |
+| OSPS-QA-05.02 | No unreviewable binary artifacts in Git | No compiled binaries or libraries; CI rejects executables. One compiled file is kept on purpose: the App Store icon catalog `Release/app-icon-catalog/Assets.car`, which the Linux release needs and only Xcode's `actool` can make. It is reproducible and checked: `Scripts/build_icon_catalog.sh` builds it, `source.sha256`, `catalog.sha256` and `build-info.txt` record its input, its files and the Xcode used, and CI and the release script verify them ([Why is the icon catalog in Git?](release.md#why-is-the-icon-catalog-in-git)). The other binary files are the app icon (`Resources/AppIcon.png`, rendered by `Scripts/render_app_icon.sh`) and the IBM Plex fonts (SIL OFL 1.1), which the control does not cover. |
 | OSPS-VM-02.01 | Security contacts in the documentation | [SECURITY.md](../../SECURITY.md): private reports through GitHub's "Report a vulnerability". |
 
 # Which settings does GitHub need?

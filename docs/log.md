@@ -1,5 +1,9 @@
 # Documentation update log
 
+## 2026-12-03
+
+* **Update**: The icon catalog `Release/app-icon-catalog/Assets.car` stays in Git as a reproducible, checked binary (OpenSSF OSPS-QA-05.02): `Scripts/build_icon_catalog.sh` builds it, `catalog.sha256` and `build-info.txt` record its files and the Xcode used, and CI and `Scripts/appstore-prepare.py` verify them ([Why is the icon catalog in Git?](developer/release.md#why-is-the-icon-catalog-in-git), [OpenSSF Baseline](developer/openssf-baseline.md), [Repository layout](developer/repository-layout.md)).
+
 ## 2026-12-02
 
 * **Update**: `Scripts/release-appstore.sh` reads the certificate, its password and the profile from `~/.config/marathon/release/` by default, so a release needs only `ASC_KEY_ID` and `ASC_ISSUER_ID`; `DIST_P12`, `DIST_P12_PASSWORD_FILE`, `PROFILE` or `MARATHON_RELEASE_DIR` still choose other files ([How do I release the app?](developer/release.md)).

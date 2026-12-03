@@ -18,4 +18,4 @@ icon:
 check:
 	bash -n Scripts/*.sh
 	sh -n Scripts/hooks/*
-	python3 -I -m py_compile Scripts/generate_assets.py
+	python3 -I -m py_compile Scripts/generate_assets.py Scripts/appstore-prepare.py
