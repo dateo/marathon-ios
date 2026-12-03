@@ -25,6 +25,11 @@ struct ChatView: View {
     @State private var canRename = false
     @State private var renaming: RenameTarget?
     @FocusState private var composing: Bool
+    @State private var dictation = Dictation()
+    /// The draft as it was when dictation started; the words heard go after it.
+    @State private var dictationBase = ""
+    /// Which dictation may still write into the draft: sending ends it.
+    @State private var dictationRun = UUID()
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -109,12 +114,14 @@ struct ChatView: View {
     private var composer: some View {
         VStack(spacing: Theme.space(2)) {
             if let error { Banner(tone: .danger, title: "Not sent.", message: error) }
+            if let problem = dictation.problem { Banner(tone: .warning, title: "No dictation.", message: problem) }
             HStack(alignment: .bottom, spacing: Theme.space(2)) {
                 TextField("Message \(agent)…", text: $draft, axis: .vertical)
                     .font(.bodyText)
                     .lineLimit(1...8)
                     .focused($composing)
                     .padding(.vertical, 10)
+                dictateButton
                 if canStop {
                     Button { Task { await stop() } } label: { IconView(.square, size: 16).frame(width: 36, height: 36) }
                         .foregroundStyle(Theme.danger)
@@ -169,9 +176,40 @@ struct ChatView: View {
         loaded = true
     }
 
+    /// The microphone: tap to dictate on the phone, tap again to stop.
+    private var dictateButton: some View {
+        Button {
+            if dictation.isActive {
+                dictation.stop()
+            } else {
+                dictationBase = draft
+                let run = UUID()
+                dictationRun = run
+                Task {
+                    await dictation.start { heard in
+                        if dictationRun == run { draft = Dictation.joined(dictationBase, heard) }
+                    }
+                }
+            }
+        } label: {
+            IconView(dictation.isActive ? .square : .mic, size: dictation.isActive ? 14 : 18)
+                .frame(width: 36, height: 36)
+                .foregroundStyle(dictation.isActive ? Theme.danger : Theme.fgMuted)
+                .overlay {
+                    if dictation.state == .listening {
+                        RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.danger, lineWidth: 1)
+                    }
+                }
+        }
+        .disabled(sending || dictation.state == .starting)
+        .accessibilityLabel(dictation.isActive ? "Stop dictation" : "Dictate")
+    }
+
     private func send() async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let client = model.client else { return }
+        dictation.stop()
+        dictationRun = UUID() // late words of that dictation stay out of the next draft
         sending = true
         defer { sending = false }
         do {
