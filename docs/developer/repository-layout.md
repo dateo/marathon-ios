@@ -60,11 +60,12 @@ sources:
 │   │                        polling), MarkdownText
 │   └── Resources/
 │       ├── Fonts/           IBM Plex Sans and Mono (.ttf) with OFL-IBM-Plex.txt
-│       └── Licences/        copies of LICENSE and THIRD-PARTY-NOTICES.md (make licences),
+│       └── Licences/        copies of LICENSE, NOTICE and THIRD-PARTY-NOTICES.md (make licences),
 │                            shown under Settings › Licences
 ├── docs/                    this documentation (OKF bundle); images/brand/ has the wordmarks
 ├── README.md, CONTRIBUTING.md, SECURITY.md
-├── LICENSE                  AGPL-3.0-only
+├── LICENSE                  Apache-2.0
+├── NOTICE                   copyright and third-party attributions (Apache-2.0 section 4)
 └── THIRD-PARTY-NOTICES.md   IBM Plex, Lucide, SwiftTerm
 ```
 

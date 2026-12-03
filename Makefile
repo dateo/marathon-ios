@@ -17,12 +17,14 @@ icon:
 # The licence texts the app shows under Settings › Licences, copied from the root.
 licences:
 	cp LICENSE Sources/Marathon/Resources/Licences/LICENSE.txt
+	cp NOTICE Sources/Marathon/Resources/Licences/NOTICE.txt
 	cp THIRD-PARTY-NOTICES.md Sources/Marathon/Resources/Licences/THIRD-PARTY-NOTICES.md
 
 # What CI checks besides the iOS build: scripts parse, hooks run, the app's
 # licence copies match the root (run `make licences` if they do not).
 check:
 	cmp LICENSE Sources/Marathon/Resources/Licences/LICENSE.txt
+	cmp NOTICE Sources/Marathon/Resources/Licences/NOTICE.txt
 	cmp THIRD-PARTY-NOTICES.md Sources/Marathon/Resources/Licences/THIRD-PARTY-NOTICES.md
 	bash -n Scripts/*.sh
 	sh -n Scripts/hooks/*

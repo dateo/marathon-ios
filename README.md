@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/dateo/marathon-ios/actions/workflows/ci.yml"><img src="https://github.com/dateo/marathon-ios/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-1f5fd1" alt="License: AGPL-3.0-only"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-1f5fd1" alt="License: Apache-2.0"></a>
   <a href="docs/developer/openssf-baseline.md"><img src="https://img.shields.io/badge/OpenSSF%20Baseline-Level%201-1f5fd1" alt="OpenSSF Baseline Level 1"></a>
   <img src="https://img.shields.io/badge/iOS-17%2B-1f5fd1" alt="iOS 17 or newer">
   <img src="https://img.shields.io/badge/Swift-6-1f5fd1" alt="Swift 6">
@@ -21,7 +21,7 @@ for in one inbox. The app answers that inbox, shows what every agent and session
 read and write their conversations, opens an agent's terminal, and shows usage, MCP servers and
 containers. When a new request lands, the stack alerts the phone through Apple's push service,
 and a decision can be allowed or denied right from the notification. The app talks only to your
-own stack, through the same API as marathon's web UI. It is open source (AGPL-3.0) and builds on
+own stack, through the same API as marathon's web UI. It is open source (Apache-2.0) and builds on
 Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 
 ## What it does
@@ -176,8 +176,9 @@ try a change; the interface follows the dateo Design System, see
 
 ## License
 
-marathon for iOS is free software under the [GNU Affero General Public License v3.0](LICENSE)
-(AGPL-3.0-only). The fonts, icons and libraries it includes keep their own licences, listed in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+marathon for iOS is licensed under the [Apache License 2.0](LICENSE) (Apache-2.0); see
+[NOTICE](NOTICE). The fonts, icons and libraries it includes keep their own licences, listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Releases up to v1.0.0 were published under the
+GNU Affero General Public License v3.0 (AGPL-3.0-only).
 
 marathon is a dateo project.

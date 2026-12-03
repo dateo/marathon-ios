@@ -82,7 +82,7 @@ YOURS
 - The app talks only to your own stack: sign in with single sign-on or the stack's inbox token. Nothing goes to dateo; no analytics, no tracking.
 - No stack yet? Try the demo with sample data.
 
-marathon and this app are open source (AGPL-3.0): https://github.com/dateo/marathon
+marathon and this app are open source (Apache-2.0): https://github.com/dateo/marathon
 ```
 
 **What's New in This Version** (for 1.0.0): `The first release.`
