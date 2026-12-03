@@ -308,6 +308,7 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 - The certificate lasts a year and the profile as long as the certificate; renew both (steps 3 to 6)
   before they expire. Keep `~/.config/marathon/release/` backed up: without `distribution.key`
   the certificate cannot be used on another machine.
-- Licence: the app is AGPL-3.0-only. dateo, as the holder of all its copyrights, can publish it on
-  the App Store. Accepting outside contributions to App Store builds needs a licence exception or
-  a contributor agreement first; that question is with legal.
+- Licence: the app is Apache-2.0, which allows publishing it on the App Store under Apple's
+  Standard EULA and accepting outside contributions without a licence exception or contributor
+  agreement (contributions come in under the same licence, see CONTRIBUTING.md). Ship
+  LICENSE and NOTICE with the source; releases up to v1.0.0 stay under AGPL-3.0-only.

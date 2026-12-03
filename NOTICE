@@ -1,0 +1,27 @@
+marathon for iOS
+Copyright 2026 Noah Zeumer
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes or uses the following third-party works, each under its
+own licence. The full licence texts are in THIRD-PARTY-NOTICES.md.
+
+IBM Plex Sans and IBM Plex Mono (bundled fonts)
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+Licensed under the SIL Open Font License, Version 1.1
+(Sources/Marathon/Resources/Fonts/OFL-IBM-Plex.txt).
+
+Lucide icons (outlines converted into Sources/Marathon/Brand/LucideIcons.swift)
+Copyright (c) 2026 Lucide Icons and Contributors
+Licensed under the ISC License.
+Icons derived from the Feather project:
+Copyright (c) 2013-present Cole Bemis
+Licensed under the MIT License.
+
+SwiftTerm 1.2.5 (Swift package dependency)
+Copyright (c) 2019-2026 Miguel de Icaza (https://github.com/migueldeicaza)
+Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)
+Copyright (c) 2014-2016, SourceLair Private Company (https://www.sourcelair.com)
+Copyright (c) 2012-2013, Christopher Jeffrey (https://github.com/chjj/)
+Copyright (c) 2016 Ryan L McIntyre (Powerline Extra Symbols flame silhouette, https://github.com/ryanoasis/powerline-extra-symbols)
+Licensed under the MIT License.

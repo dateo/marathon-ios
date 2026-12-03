@@ -1,5 +1,9 @@
 # Documentation update log
 
+## 2026-12-03
+
+* **Update**: Relicensed under the Apache License 2.0 (Apache-2.0); releases up to v1.0.0 stay under AGPL-3.0-only. `LICENSE` holds the Apache-2.0 text, the new `NOTICE` the copyright and the third-party attributions; the README, `CONTRIBUTING.md` (inbound = outbound), `THIRD-PARTY-NOTICES.md`, `security-insights.yml`, `.github/about.json`, the [App Store listing](developer/app-store-listing.md), [How do I release the app?](developer/release.md), the [repository layout](developer/repository-layout.md) and [OpenSSF Baseline Level 1](developer/openssf-baseline.md) say so.
+
 ## 2026-12-02
 
 * **Update**: `Scripts/release-appstore.sh` reads the certificate, its password and the profile from `~/.config/marathon/release/` by default, so a release needs only `ASC_KEY_ID` and `ASC_ISSUER_ID`; `DIST_P12`, `DIST_P12_PASSWORD_FILE`, `PROFILE` or `MARATHON_RELEASE_DIR` still choose other files ([How do I release the app?](developer/release.md)).

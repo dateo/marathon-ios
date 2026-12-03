@@ -63,6 +63,6 @@ package to an exact version that has been released for at least two weeks, add i
 
 ## Licence
 
-marathon for iOS is licensed under the [GNU Affero General Public License v3.0](LICENSE)
-(AGPL-3.0-only). By contributing you agree that your contribution is licensed under the same
-terms.
+marathon for iOS is licensed under the [Apache License 2.0](LICENSE) (Apache-2.0). Inbound =
+outbound: by contributing you agree that your contribution is licensed under the same terms, as
+section 5 of the licence describes.
