@@ -5,7 +5,8 @@ description: "What the iPhone app for marathon stores, what it sends and to whom
 tags: [privacy, app-store, policy]
 aliases: [privacy, data protection, datenschutz]
 status: stable
-timestamp: "2026-11-30T14:00:00Z"
+timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Sources/Marathon/Core/Keychain.swift
   - Sources/Marathon/App/AppModel.swift
@@ -67,3 +68,11 @@ https://github.com/dateo/marathon-ios/commits/main/docs/privacy-policy.md
 
 Questions: https://github.com/dateo/marathon-ios/issues. Security problems privately:
 https://github.com/dateo/marathon-ios/security/advisories/new
+
+# Citations
+
+1. `Sources/Marathon/Core/Keychain.swift`: what the app stores on the phone and how.
+2. `Sources/Marathon/App/AppModel.swift`: the connection to the stack the user enters, and signing out.
+3. `Sources/Marathon/Push/PushManager.swift`: the device token sent to the user's stack for notifications.
+4. `Sources/Marathon/Core/DemoStack.swift`: the demo, which connects nowhere.
+5. `Info.plist`: the camera and local network texts, and the plain-HTTP exception.

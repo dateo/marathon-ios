@@ -5,9 +5,14 @@ description: "From an empty Apple Developer account to an App Store upload on Li
 tags: [developer, release, app-store, testflight, signing]
 aliases: [app store, publish, testflight, rcodesign, upload, certificate, provisioning profile]
 status: stable
-timestamp: "2026-11-30T14:00:00Z"
+timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Scripts/release-appstore.sh
+  - Scripts/appstore-prepare.py
+  - Scripts/build_icon_catalog.sh
+  - .github/workflows/ci.yml
+  - Release/app-icon-catalog/build-info.txt
   - Release/AppStore.entitlements
   - Info.plist
   - xtool.yml
@@ -233,15 +238,37 @@ The compiled catalog is kept in `Release/app-icon-catalog/`, so a release needs 
 
 1. Open the pull request with the new icon › **Checks** › ci › **Summary** › **Artifacts** ›
    `app-icon-catalog` (signed in to GitHub). The `ios` job compiled it on GitHub's macOS runner
-   from the new `AppIcon.png`; no Mac of your own is needed, nothing is signed there.
-2. Replace the folder and record which icon it was made from:
+   from the new `AppIcon.png` with `Scripts/build_icon_catalog.sh`; no Mac of your own is needed,
+   nothing is signed there.
+2. Replace the folder. The artifact already holds its record (`source.sha256`, `catalog.sha256`,
+   `build-info.txt`):
 
    ```bash
    rm -rf Release/app-icon-catalog
    unzip ~/Downloads/app-icon-catalog.zip -d Release/app-icon-catalog
-   sha256sum Resources/AppIcon.png > Release/app-icon-catalog/source.sha256
    git add Release/app-icon-catalog && git commit -m "chore: icon catalog for the new app icon"
    ```
+
+# Why is the icon catalog in Git?
+
+`Release/app-icon-catalog/Assets.car` is a compiled binary, which the OpenSSF Baseline (OSPS-QA-05.02)
+asks to keep out of Git unless it can be reviewed. It stays in Git because the release is built
+and signed on Linux, where `actool` does not exist, and the CI artifact it comes from expires
+after 90 days and needs a GitHub sign-in to download. Building it at release time would make
+every release depend on a recent macOS CI run.
+
+Instead, the binary is reproducible and checked:
+
+- `Scripts/build_icon_catalog.sh` is the whole build: `actool` with fixed arguments on
+  `Resources/AppIcon.png`. Anyone with Xcode can run it, and the `ios` job runs it on every pull
+  request and says whether its `Assets.car` is byte-identical to the one in Git.
+- `source.sha256` names the `AppIcon.png` the catalog was made from, `catalog.sha256` every file
+  it holds, and `build-info.txt` the Xcode that compiled it (the current one: Xcode 26.3, 17C529,
+  which `Assets.car` also names inside).
+- The `test` job fails if the icon changed without a new catalog, if a file differs from
+  `catalog.sha256`, or if the folder holds a file the record does not list.
+  `Scripts/appstore-prepare.py` checks both hash files again before the catalog goes into a
+  release build.
 
 # What does App Review need?
 
@@ -292,6 +319,7 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 | `release: cannot read the Xcode version from the SDK` | The SDK does not say which Xcode it came from | Set `XCODE_VERSION` (26.1 → `2610`) and `XCODE_BUILD` (the build in brackets on [Apple's releases](https://developer.apple.com/news/releases/), e.g. `17B55`) for the Xcode the `.xip` was |
 | `upload: error: 91111 Missing app icon`, `90022` or `90023` (icon 120 × 120 or 152 × 152) | The build has no icon catalog | `git pull`; `Release/app-icon-catalog` must hold `Assets.car` |
 | `release: no icon catalog in …` | The artifact is not unzipped there | Before you start, the icon catalog |
+| `release: … does not match …source.sha256` or `…catalog.sha256`, or `release: no source.sha256 in …` | The catalog is not the one made from the current `AppIcon.png`, or a file in it changed | [When the app icon changes](#when-the-app-icon-changes) |
 | `upload: FAILED` with a code about the version or build | The build number was used before | Raise `CFBundleVersion`, build again |
 | After revoking certificates, `xtool dev` cannot install | xtool's own development certificate was revoked too | Run `xtool dev` again; if it still fails, sign in again with `xtool auth` so xtool sets up a new development certificate |
 
@@ -312,3 +340,12 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
   Standard EULA and accepting outside contributions without a licence exception or contributor
   agreement (contributions come in under the same licence, see CONTRIBUTING.md). Ship
   LICENSE and NOTICE with the source; releases up to v1.0.0 stay under AGPL-3.0-only.
+
+# Citations
+
+1. `Scripts/release-appstore.sh`: the release folder, the profile checks, the build, the signing and the upload.
+2. `Scripts/appstore-prepare.py`: the SDK version, the `DT…` build keys and the icon catalog with its hash checks.
+3. `Scripts/build_icon_catalog.sh`, `.github/workflows/ci.yml`: how the icon catalog is compiled and checked.
+4. `Release/app-icon-catalog/build-info.txt`: the Xcode that compiled the current catalog.
+5. `Release/AppStore.entitlements`: production push for the App Store build.
+6. `Info.plist`, `xtool.yml`: the version, the build number and the bundle ID `com.dateo.marathon`.

@@ -5,7 +5,8 @@ description: "Every field App Store Connect asks for before review, filled in an
 tags: [developer, app-store, release, listing]
 aliases: [store listing, app store connect, metadata, review notes]
 status: stable
-timestamp: "2026-11-30T14:00:00Z"
+timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Info.plist
   - docs/privacy-policy.md
@@ -144,3 +145,9 @@ Push notifications are sent by the user's own server through APNs when an agent 
   [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) (2.1: the app
   must be complete and reviewable; the demo covers it) and
   [Submit for review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-for-review).
+
+# Citations
+
+1. `Info.plist`: the version, the iPhone-only device family (`UIDeviceFamily`), the export compliance answer (`ITSAppUsesNonExemptEncryption`) and the plain-HTTP exception.
+2. `docs/privacy-policy.md`: the privacy policy URL and the App Privacy answer.
+3. `Sources/Marathon/Core/DemoStack.swift`: **Try the demo**, the sample data the reviewer and the screenshots use.

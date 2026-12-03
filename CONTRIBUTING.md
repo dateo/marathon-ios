@@ -58,7 +58,8 @@ tooling attribution or trailers; we keep the history readable and do not rewrite
 The app depends on as little as possible: SwiftUI and Apple's frameworks, plus
 [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal. Pin every new Swift
 package to an exact version that has been released for at least two weeks, add it to
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and don't commit build output (`.build/`,
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and run `make licences` (the app shows the
+notices under Settings › Licences), and don't commit build output (`.build/`,
 `xtool/`, `*.ipa`).
 
 ## Licence

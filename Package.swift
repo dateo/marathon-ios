@@ -19,8 +19,9 @@ let package = Package(
         .target(
             name: "Marathon",
             dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
-            // IBM Plex Sans and Mono (SIL OFL 1.1), the dateo Design System's typefaces.
-            resources: [.copy("Resources/Fonts")],
+            // IBM Plex Sans and Mono (SIL OFL 1.1), the dateo Design System's typefaces,
+            // and copies of LICENSE, NOTICE and THIRD-PARTY-NOTICES.md for Settings › Licences.
+            resources: [.copy("Resources/Fonts"), .copy("Resources/Licences")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

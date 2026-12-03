@@ -1,0 +1,4 @@
+Xcode 26.3
+Build version 17C529
+Command: the ios job of .github/workflows/ci.yml (commit 8f21df4), with the same actool arguments as Scripts/build_icon_catalog.sh
+The Xcode version is the one Assets.car names itself: "Xcode 26.3 (17C529) via AssetCatalogSimulatorAgent".
