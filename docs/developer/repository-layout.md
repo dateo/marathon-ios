@@ -53,12 +53,15 @@ sources:
 │   │   ├── MCP/             the stack's MCP servers
 │   │   ├── Containers/      containers, HostJobs (host worker operations and their output)
 │   │   ├── Terminal/        TerminalScreen: the agent's tmux through SwiftTerm, the key bar
-│   │   └── Settings/        Settings, SignInView, QRScannerView
+│   │   └── Settings/        Settings, Licences, SignInView, QRScannerView
 │   ├── Brand/               Theme (tokens, Plex, appearance), BrandViews,
 │   │                        MarathonMark.swift and LucideIcons.swift (generated, do not edit)
 │   ├── UI/                  Common (StatusBadge, EmptyState, Banner, buttons, Card, Format,
 │   │                        polling), MarkdownText
-│   └── Resources/Fonts/     IBM Plex Sans and Mono (.ttf) with OFL-IBM-Plex.txt
+│   └── Resources/
+│       ├── Fonts/           IBM Plex Sans and Mono (.ttf) with OFL-IBM-Plex.txt
+│       └── Licences/        copies of LICENSE and THIRD-PARTY-NOTICES.md (make licences),
+│                            shown under Settings › Licences
 ├── docs/                    this documentation (OKF bundle); images/brand/ has the wordmarks
 ├── README.md, CONTRIBUTING.md, SECURITY.md
 ├── LICENSE                  AGPL-3.0-only

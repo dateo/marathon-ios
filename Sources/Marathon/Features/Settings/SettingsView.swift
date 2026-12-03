@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The connection, push notifications and sign-out.
+/// The connection, push notifications, sign-out and the licences.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var status: JSONValue?
@@ -75,6 +75,9 @@ struct SettingsView: View {
             Section {
                 fact("Version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
                 fact("Alerts through", PushManager.apsEnvironment == "production" ? "Apple (production)" : "Apple (development)")
+                NavigationLink { LicencesView() } label: {
+                    Text("Licences").font(.labelText).foregroundStyle(Theme.fg)
+                }
             } footer: {
                 HStack { Spacer(); MarathonMark(kind: .wordmarkByDateo, height: 36); Spacer() }.padding(.top, Theme.space(4))
             }

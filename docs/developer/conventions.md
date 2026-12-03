@@ -23,7 +23,8 @@ sources:
 - As few as possible: SwiftUI and Apple's frameworks. The one package is SwiftTerm, for the
   terminal, pinned with `exact:` in `Package.swift`.
 - A new package is pinned to an exact version released at least two weeks ago, and listed with
-  its licence in `THIRD-PARTY-NOTICES.md`.
+  its licence in `THIRD-PARTY-NOTICES.md`; `make licences` copies that file into the app, which
+  shows it under More › Settings › Licences (`make check` fails until the copy matches).
 - Fonts and icons are not packages: IBM Plex is bundled in `Sources/Marathon/Resources/Fonts`
   with its licence, Lucide is converted into Swift by `Scripts/generate_assets.py`
   ([Assets](assets.md)). The script uses only Python's standard library.

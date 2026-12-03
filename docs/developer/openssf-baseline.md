@@ -56,7 +56,7 @@ written down as code (`.github/rulesets/main.json`, `.github/about.json`) and ap
 | OSPS-LE-02.01 | Source licence meets the OSI or FSF definition | AGPL-3.0-only, approved by both. |
 | OSPS-LE-02.02 | Released assets under such a licence | Releases are tags of this repository: the same source under the same licence. |
 | OSPS-LE-03.01 | Licence in the repository's LICENSE file | [LICENSE](../../LICENSE) at the repository root; third-party parts in [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). |
-| OSPS-LE-03.02 | Licence included with released assets | Every tag and source archive contains LICENSE and THIRD-PARTY-NOTICES.md at its root. |
+| OSPS-LE-03.02 | Licence included with released assets | Every tag and source archive contains LICENSE and THIRD-PARTY-NOTICES.md at its root; the app bundles both and shows them under More › Settings › Licences, so App Store builds carry them too. |
 | OSPS-QA-01.01 | Repository publicly readable at a static URL | https://github.com/dateo/marathon-ios. |
 | OSPS-QA-01.02 | Public record of all changes, who made them and when | The Git history; the ruleset forbids force pushes, so `main` is never rewritten. |
 | OSPS-QA-02.01 | List of direct dependencies | `Package.swift` (SwiftTerm, the only package dependency) with `Package.resolved` pinning its exact revision; the bundled fonts and icon data are listed in THIRD-PARTY-NOTICES.md; the scripts use the Python standard library only. |
