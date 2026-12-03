@@ -1,5 +1,5 @@
 {
-  "description": "marathon for iOS is the native iPhone app for marathon, the self-hosted stack that runs one to five coding agents in Docker and collects everything they wait for in one inbox.",
+  "description": "marathon for iOS is the native iPhone app for marathon, the self-hosted stack that runs up to 64 coding agents in Docker and collects everything they wait for in one inbox.",
   "homepage": "",
   "topics": [
     "ios",

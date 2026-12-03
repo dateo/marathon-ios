@@ -2,6 +2,7 @@
 
 ## 2026-12-03
 
+* **Update**: The README's first sentence and the GitHub description in `.github/about.json` say marathon runs up to 64 coding agents (marathon's `MAX_AGENTS`), not one to five.
 * **Update**: [OpenSSF Baseline Level 1](developer/openssf-baseline.md) names the e-mail contact <info+security@dateo.io> next to GitHub's "Report a vulnerability" for OSPS-VM-02.01 and records the GitHub settings read on 2026-12-03 (private vulnerability reporting, secret scanning and push protection, ruleset `main` with no bypass actors, organisation two-factor requirement and default permission `read`); `security-insights.yml` is dated 2026-12-03.
 * **Update**: The app bundles `LICENSE` and `THIRD-PARTY-NOTICES.md` and shows them under More › Settings › Licences, so App Store builds carry the notices SwiftTerm (MIT) and Lucide (ISC) ask for; `make licences` refreshes the copies and `make check` compares them ([conventions](developer/conventions.md), [OpenSSF Baseline](developer/openssf-baseline.md), [Repository layout](developer/repository-layout.md)).
 * **Update**: Every page has OKF's `generated` key, and the [conventions](developer/conventions.md) require it; [App Store listing](developer/app-store-listing.md), [How do I release the app?](developer/release.md), [Work with teams and channels](how-to/work-with-teams-and-channels.md), the [privacy policy](privacy-policy.md) and the [conventions](developer/conventions.md) end with `# Citations` for their `sources`.

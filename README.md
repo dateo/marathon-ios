@@ -16,7 +16,7 @@
 </p>
 
 marathon for iOS is the native iPhone app for [marathon](https://github.com/dateo/marathon), the
-self-hosted stack that runs one to five coding agents in Docker and collects everything they wait
+self-hosted stack that runs up to 64 coding agents in Docker and collects everything they wait
 for in one inbox. The app answers that inbox, shows what every agent and session does, lets you
 read and write their conversations, opens an agent's terminal, and shows usage, MCP servers and
 containers. When a new request lands, the stack alerts the phone through Apple's push service,
