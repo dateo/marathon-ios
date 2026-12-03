@@ -5,6 +5,7 @@ description: "What lives where in the repository: the Swift package, the xtool f
 tags: [developer, layout, reference]
 status: stable
 timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Package.swift
   - xtool.yml

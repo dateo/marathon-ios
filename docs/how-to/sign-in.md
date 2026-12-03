@@ -6,6 +6,7 @@ tags: [howto, sign-in, sso, oidc, qr-code, token]
 aliases: [login, sso, single sign-on, qr code, broker token]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Sources/Marathon/Features/Settings/SignInView.swift
   - Sources/Marathon/Features/Settings/QRScannerView.swift

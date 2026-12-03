@@ -6,6 +6,7 @@ tags: [developer, release, app-store, testflight, signing]
 aliases: [app store, publish, testflight, rcodesign, upload, certificate, provisioning profile]
 status: stable
 timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Scripts/release-appstore.sh
   - Scripts/appstore-prepare.py
@@ -338,3 +339,12 @@ Every field, ready to paste, is in [App Store listing](app-store-listing.md). In
 - Licence: the app is AGPL-3.0-only. dateo, as the holder of all its copyrights, can publish it on
   the App Store. Accepting outside contributions to App Store builds needs a licence exception or
   a contributor agreement first; that question is with legal.
+
+# Citations
+
+1. `Scripts/release-appstore.sh`: the release folder, the profile checks, the build, the signing and the upload.
+2. `Scripts/appstore-prepare.py`: the SDK version, the `DT…` build keys and the icon catalog with its hash checks.
+3. `Scripts/build_icon_catalog.sh`, `.github/workflows/ci.yml`: how the icon catalog is compiled and checked.
+4. `Release/app-icon-catalog/build-info.txt`: the Xcode that compiled the current catalog.
+5. `Release/AppStore.entitlements`: production push for the App Store build.
+6. `Info.plist`, `xtool.yml`: the version, the build number and the bundle ID `com.dateo.marathon`.

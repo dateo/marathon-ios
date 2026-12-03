@@ -6,6 +6,7 @@ tags: [troubleshooting, xtool, sign-in, notifications, host-worker]
 aliases: [problems, debugging, errors]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Sources/Marathon/Core/BrokerClient.swift
   - Sources/Marathon/Features/Settings/SignInView.swift

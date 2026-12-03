@@ -4,7 +4,8 @@ title: "Conventions"
 description: "The rules the app's code and docs follow: the dateo Design System through Theme tokens, IBM Plex and Lucide, no SF Symbols, wording and state words, security rules, commit messages and the documentation format."
 tags: [developer, conventions, design, security, docs]
 status: stable
-timestamp: "2026-11-30T12:00:00Z"
+timestamp: "2026-12-03T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T12:00:00Z"}
 sources:
   - Package.swift
   - Sources/Marathon/Brand/Theme.swift
@@ -78,7 +79,7 @@ first, as the sign-in checks `ssoApp` in `/api/node`.
 - Conventional prefixes: `feat:`, `fix:`, `docs:`, `chore:`; a short subject in plain words,
   then a body that says what changes for the user and why.
 - No tooling attribution, generator notes or trailers in commit messages, pull requests, code
-  or docs.
+  or docs (the docs' OKF `generated` key is the exception, see below).
 - `main` changes through pull requests; the history is not rewritten.
 
 # How are the docs written?
@@ -86,9 +87,11 @@ first, as the sign-in checks `ssoApp` in `/api/node`.
 - English, plain words, question-shaped headings with the answer first; every section stands
   on its own.
 - The `docs/` folder is an [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-  bundle: every page has YAML frontmatter with `type`, `title`, `description`, `tags`, `status`
-  and `timestamp` (and `aliases` where people search other words); code-derived pages list
-  `sources` and end with `# Citations`. `index.md` files list the pages (only the root one has
+  bundle: every page has YAML frontmatter with `type`, `title`, a one-sentence `description`,
+  `tags`, `status`, `timestamp` and `generated` (and `aliases` where people search other words);
+  code-derived pages list `sources` and end with `# Citations`. `generated` is OKF's record of
+  how a page was written, `{by: docs-agent/1, at: "<time>"}`; it is the one place for it, the
+  commit rule below still holds for everything else. `index.md` files list the pages (only the root one has
   frontmatter, `okf_version`); `log.md` records changes under `## YYYY-MM-DD` headings, newest
   first.
 - How-to pages follow "Before you start", "Steps", "How do I check it worked?", "What if it does
@@ -97,3 +100,10 @@ first, as the sign-in checks `ssoApp` in `/api/node`.
 - The stack's side (broker settings, endpoints) is documented in marathon and linked, not
   copied.
 - `README.md` stays plain Markdown without frontmatter and links into `docs/`.
+
+# Citations
+
+1. `Package.swift`: the pinned dependency.
+2. `Sources/Marathon/Brand/Theme.swift`, `Sources/Marathon/Brand/BrandViews.swift`, `Sources/Marathon/UI/Common.swift`: the design tokens and shared views the design rules name.
+3. `Sources/Marathon/Core/BrokerClient.swift`, `Sources/Marathon/Core/Keychain.swift`: the security rules for requests and stored secrets.
+4. `Scripts/generate_assets.py`: the generated icon and mark sources.

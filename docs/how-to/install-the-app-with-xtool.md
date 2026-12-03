@@ -6,6 +6,7 @@ tags: [howto, install, xtool, build, ios]
 aliases: [installation, build, xtool dev, sideload]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Package.swift
   - xtool.yml
