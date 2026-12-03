@@ -1,12 +1,13 @@
 ---
 type: Howto
 title: "How do I answer from the phone?"
-description: "Answer decisions, questions, finished turns, ask_user questions, interrupted sessions and startup questions in the Inbox tab, with a swipe, or from the notification with Allow, Deny, Reply, Yes and No, or a numbered option."
+description: "Answer decisions, dictate messages on the phone, questions, finished turns, ask_user questions, interrupted sessions and startup questions in the Inbox tab, with a swipe, or from the notification with Allow, Deny, Reply, Yes and No, or a numbered option."
 tags: [howto, inbox, a2ui, notifications, answer]
 aliases: [inbox, permission, allow, deny, reply, open points]
 status: stable
-timestamp: "2026-11-30T12:00:00Z"
+timestamp: "2026-12-03T15:00:00Z"
 sources:
+  - Sources/Marathon/Features/Chat/Dictation.swift
   - Sources/Marathon/Features/Inbox/InboxView.swift
   - Sources/Marathon/A2UI/A2UISurface.swift
   - Sources/Marathon/A2UI/A2UISurfaceView.swift
@@ -89,6 +90,20 @@ The **+** at the top of the **Inbox** or **Agents** tab opens **New session**: t
 the agent, an optional folder and first prompt, and, where the stack offers them, an earlier
 session to continue. It is sent like any answer.
 
+# How do I dictate a message?
+
+In a conversation, tap the microphone beside the message box and speak; the words appear in the
+box as you speak. Tap the square to stop (a dictation stops by itself after a minute). Read and
+correct the text, then send it as usual. Sending while you dictate ends the dictation.
+
+Dictation runs on the iPhone only: Apple's speech recognition with its on-device model, in the
+language of the phone (English where the phone's language has none). The audio is not sent to
+your stack, to Apple or anywhere else, and it costs your stack nothing. The first time, iOS asks
+for the microphone and for speech recognition.
+
+Where this iPhone has no on-device model for the language, the app says so and does not dictate;
+the keyboard's own microphone still works then.
+
 # How do I find the request of a conversation?
 
 When a session waits in the inbox, its conversation shows the request as a strip at the top;
@@ -100,6 +115,8 @@ tap it to answer.
 |---|---|---|
 | **Not delivered** with "… is no longer running in pane …" | The session the request belongs to has ended | Resume the session (Sessions tab) and answer again, or answer in the terminal |
 | "Not sent." with "Your sign-in is no longer valid" | The token or SSO session ended | Sign in again; nothing you sent was lost |
+| "No dictation." with "… is off for marathon" | Microphone or speech recognition was not allowed | Allow both in Settings › marathon |
+| "No dictation." with "This iPhone cannot recognize … on the device" | No on-device model for the phone's language | Use the keyboard's microphone, or switch the phone's language |
 | "The stack does not answer." at the top of the inbox | The phone lost the stack (VPN off, broker restarting) | The app tries again every few seconds |
 
 # Limitations
@@ -113,5 +130,6 @@ tap it to answer.
 2. `Sources/Marathon/Core/Inbox.swift`: the kinds and their badges, `needsYou`.
 3. `Sources/Marathon/A2UI/A2UISurface.swift`, `A2UISurfaceView.swift`: the form and the action bar.
 4. `Sources/Marathon/Push/AppDelegate.swift`, `PushManager.swift`: notification actions.
-5. `Sources/Marathon/Features/Chat/ChatView.swift`: the waiting strip in a conversation.
+5. `Sources/Marathon/Features/Chat/ChatView.swift`: the waiting strip in a conversation and the microphone.
 6. marathon `broker/a2ui.go`: the New session form.
+7. `Sources/Marathon/Features/Chat/Dictation.swift`: dictation on the phone (`requiresOnDeviceRecognition`).

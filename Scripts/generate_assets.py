@@ -30,6 +30,7 @@ ICONS = [
     "coins", "gauge", "database-zap", "file-text", "pencil", "power", "play",
     "folder", "git-branch", "bell", "funnel", "qr-code", "clipboard-paste", "wifi-off",
     "container", "moon", "keyboard", "rotate-ccw", "users", "radio-tower", "cpu", "user-plus",
+    "mic",
 ]
 
 NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")

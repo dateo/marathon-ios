@@ -62,6 +62,7 @@ enum Lucide: String, CaseIterable, Sendable {
     case radioTower = "radio-tower"
     case cpu = "cpu"
     case userPlus = "user-plus"
+    case mic = "mic"
 
     /// The icon's outline in 24 × 24 units.
     var unitPath: Path {
@@ -942,6 +943,17 @@ enum Lucide: String, CaseIterable, Sendable {
                 p.addLine(to: CGPoint(x: 19, y: 14))
                 p.move(to: CGPoint(x: 22, y: 11))
                 p.addLine(to: CGPoint(x: 16, y: 11))
+            }
+        case .mic:
+            return Path { p in
+                p.move(to: CGPoint(x: 12, y: 19))
+                p.addLine(to: CGPoint(x: 12, y: 22))
+                p.move(to: CGPoint(x: 19, y: 10))
+                p.addLine(to: CGPoint(x: 19, y: 12))
+                p.addCurve(to: CGPoint(x: 12, y: 19), control1: CGPoint(x: 19, y: 15.866), control2: CGPoint(x: 15.866, y: 19))
+                p.addCurve(to: CGPoint(x: 5, y: 12), control1: CGPoint(x: 8.134, y: 19), control2: CGPoint(x: 5, y: 15.866))
+                p.addLine(to: CGPoint(x: 5, y: 10))
+                p.addRoundedRect(in: CGRect(x: 9, y: 2, width: 6, height: 13), cornerSize: CGSize(width: 3, height: 3))
             }
         }
     }

@@ -1,5 +1,9 @@
 # Documentation update log
 
+## 2026-12-03
+
+* **New**: Dictation in a conversation: the microphone beside the message box turns speech into text on the iPhone (Apple's on-device recognition only, `requiresOnDeviceRecognition`), live into the box, for up to a minute. The app asks for the microphone and speech recognition (`NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription`); the [privacy policy](privacy-policy.md) says the audio stays on the phone ([Answer from the phone](how-to/answer-from-the-phone.md#how-do-i-dictate-a-message)).
+
 ## 2026-12-02
 
 * **Update**: `Scripts/release-appstore.sh` reads the certificate, its password and the profile from `~/.config/marathon/release/` by default, so a release needs only `ASC_KEY_ID` and `ASC_ISSUER_ID`; `DIST_P12`, `DIST_P12_PASSWORD_FILE`, `PROFILE` or `MARATHON_RELEASE_DIR` still choose other files ([How do I release the app?](developer/release.md)).

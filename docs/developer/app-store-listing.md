@@ -5,7 +5,7 @@ description: "Every field App Store Connect asks for before review, filled in an
 tags: [developer, app-store, release, listing]
 aliases: [store listing, app store connect, metadata, review notes]
 status: stable
-timestamp: "2026-11-30T14:00:00Z"
+timestamp: "2026-12-03T15:00:00Z"
 sources:
   - Info.plist
   - docs/privacy-policy.md
@@ -108,7 +108,8 @@ data shows:
 [App Store Connect › App Privacy](https://developer.apple.com/app-store/app-privacy-details/):
 **Data Not Collected**. The app stores the stack's address and sign-in on the phone only and sends
 data only to the user's own stack, which is not operated by dateo; see the
-[privacy policy](../privacy-policy.md).
+[privacy policy](../privacy-policy.md). Dictation stays **Data Not Collected**: the audio is turned
+into text on the phone (on-device recognition only) and is neither stored nor sent.
 
 # Export compliance
 

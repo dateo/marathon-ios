@@ -5,8 +5,9 @@ description: "What the iPhone app for marathon stores, what it sends and to whom
 tags: [privacy, app-store, policy]
 aliases: [privacy, data protection, datenschutz]
 status: stable
-timestamp: "2026-11-30T14:00:00Z"
+timestamp: "2026-12-03T15:00:00Z"
 sources:
+  - Sources/Marathon/Features/Chat/Dictation.swift
   - Sources/Marathon/Core/Keychain.swift
   - Sources/Marathon/App/AppModel.swift
   - Sources/Marathon/Push/PushManager.swift
@@ -50,6 +51,7 @@ The app sends nothing to dateo.
 | Notifications | Alerts when an agent needs you. Optional. |
 | Camera | Scanning the sign-in code your stack shows. The picture is not stored or sent. Optional. |
 | Local network | Reaching a stack on your local network or VPN. |
+| Microphone and speech recognition | Dictating a message. The audio is turned into text on the phone (Apple's on-device recognition only); it is not stored, and neither the audio nor the text goes anywhere until you send the message to your stack. Optional. |
 
 # What about the demo?
 
