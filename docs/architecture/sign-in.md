@@ -6,6 +6,7 @@ tags: [architecture, sign-in, sso, oidc, pkce, rfc8252]
 aliases: [sso, oauth, native app sign-in]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Sources/Marathon/Core/SSO.swift
   - Sources/Marathon/Core/BrokerClient.swift

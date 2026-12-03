@@ -6,6 +6,7 @@ tags: [howto, inbox, a2ui, notifications, answer]
 aliases: [inbox, permission, allow, deny, reply, open points]
 status: stable
 timestamp: "2026-12-03T15:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T15:00:00Z"}
 sources:
   - Sources/Marathon/Features/Chat/Dictation.swift
   - Sources/Marathon/Features/Inbox/InboxView.swift

@@ -5,6 +5,7 @@ description: "The app's parts and how it reaches the stack: the broker's UI API 
 tags: [architecture, overview, api, broker]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Sources/Marathon/App/MarathonApp.swift
   - Sources/Marathon/App/AppModel.swift

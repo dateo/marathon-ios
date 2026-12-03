@@ -8,12 +8,15 @@ checks what Xcode would have written (docs/developer/release.md):
    DTXcode, …), read from the Xcode SDK xtool was set up with;
 3. the app icon catalog (Assets.car) with its Info.plist keys; only Xcode's
    actool can compile it, so the ci workflow makes it from AppIcon.png on
-   GitHub's macOS runner and it is kept in Release/app-icon-catalog.
+   GitHub's macOS runner and it is kept in Release/app-icon-catalog, with
+   the hashes of the icon it was made from and of every file it holds, which
+   are checked here before it goes into the build.
 
     python3 -I Scripts/appstore-prepare.py <Marathon.app> <xtool SDK bundle> <icon catalog folder>
 
 Python standard library only.
 """
+import hashlib
 import json
 import os
 import plistlib
@@ -163,14 +166,44 @@ def patch_macho(path, sdk):
 
 # --- 3. icons ---------------------------------------------------------------
 
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_sums(listing, base):
+    """Every line of a sha256sum listing matches its file (paths from base)."""
+    with open(listing) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            want, name = line.rstrip("\n").split(maxsplit=1)
+            path = os.path.join(base, name.lstrip("*"))
+            if not os.path.isfile(path) or sha256(path) != want:
+                fail(f"{name} does not match {listing}: see docs/developer/release.md, "
+                     "When the app icon changes")
+
+
 def icons(app, info, catalog):
     """The icon catalog actool compiled on CI (artifact app-icon-catalog):
-    Assets.car, the loose icon PNGs, and the Info.plist keys naming them."""
+    Assets.car, the loose icon PNGs, and the Info.plist keys naming them.
+    It must be the one made from the current Resources/AppIcon.png
+    (source.sha256) and hold exactly the files it was made with
+    (catalog.sha256)."""
     car = os.path.join(catalog, "Assets.car")
     partial = os.path.join(catalog, "partial.plist")
     if not (os.path.isfile(car) and os.path.isfile(partial)):
         fail(f"no icon catalog in {catalog}: see docs/developer/release.md, "
              "When the app icon changes")
+    for listing, base in (("source.sha256", "."), ("catalog.sha256", catalog)):
+        path = os.path.join(catalog, listing)
+        if not os.path.isfile(path):
+            fail(f"no {listing} in {catalog}: see docs/developer/release.md, "
+                 "When the app icon changes")
+        check_sums(path, base)
     for name in os.listdir(catalog):
         if name == "Assets.car" or name.endswith(".png"):
             shutil.copyfile(os.path.join(catalog, name), os.path.join(app, name))

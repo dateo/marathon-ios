@@ -1,7 +1,7 @@
 # Third-party notices
 
-marathon for iOS is licensed under the [GNU Affero General Public License v3.0](LICENSE)
-(AGPL-3.0-only). It includes or uses the following third-party works, each under its own licence.
+marathon for iOS is licensed under the [Apache License 2.0](LICENSE) (Apache-2.0); its
+attribution notices are in [NOTICE](NOTICE). It includes or uses the following third-party works, each under its own licence.
 
 | Component | Where | Licence |
 |---|---|---|

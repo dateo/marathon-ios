@@ -6,6 +6,7 @@ tags: [architecture, security, keychain, ats, tokens]
 aliases: [security, keychain, app transport security]
 status: stable
 timestamp: "2026-11-30T12:00:00Z"
+generated: {by: docs-agent/1, at: "2026-11-30T12:00:00Z"}
 sources:
   - Sources/Marathon/Core/Keychain.swift
   - Sources/Marathon/Core/BrokerClient.swift

@@ -10,6 +10,8 @@ Please don't open a public issue. Report it privately through GitHub instead, un
 **Security › Report a vulnerability** on this repository. Tell us which commit or version is
 affected, how to reproduce the problem and what you think an attacker could do with it.
 
+If you cannot use GitHub, e-mail <info+security@dateo.io> instead.
+
 We'll confirm we got the report and tell you how the fix is going. If you want credit in the
 advisory, you'll get it.
 

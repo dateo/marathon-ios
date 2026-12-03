@@ -64,13 +64,20 @@ jobs:
       - name: Scripts
         run: make check
 
-      # The compiled icon catalog in Release/ must be made from the current
-      # Resources/AppIcon.png (docs/developer/release.md, When the app icon changes).
-      - name: Icon catalog matches the app icon
+      # The compiled icon catalog in Release/ is a binary kept in Git on purpose
+      # (OSPS-QA-05.02, docs/developer/release.md "Why is the icon catalog in
+      # Git?"): it must be made from the current Resources/AppIcon.png and be
+      # exactly the files Scripts/build_icon_catalog.sh recorded.
+      - name: Icon catalog matches the app icon and its record
         run: |
           test -s Release/app-icon-catalog/Assets.car
           sha256sum -c Release/app-icon-catalog/source.sha256 ||
             { echo "Resources/AppIcon.png changed: replace Release/app-icon-catalog with this run's artifact app-icon-catalog"; exit 1; }
+          (cd Release/app-icon-catalog && sha256sum -c catalog.sha256) ||
+            { echo "Release/app-icon-catalog differs from catalog.sha256: replace the folder with a ci artifact app-icon-catalog"; exit 1; }
+          extra=$(cd Release/app-icon-catalog && ls | grep -v -x -F -e source.sha256 -e catalog.sha256 -e build-info.txt |
+            grep -v -x -F -f <(awk '{print $2}' catalog.sha256) || true)
+          [ -z "$extra" ] || { echo "files in Release/app-icon-catalog that catalog.sha256 does not list: $extra"; exit 1; }
 
   # The app itself: the Swift package built for iOS (no signing; xtool signs
   # and installs on a developer's machine).
@@ -94,21 +101,14 @@ jobs:
         run: |
           xc=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -n 1)
           sudo xcode-select -s "$xc"
-          xcodebuild -version
-          set_dir="$RUNNER_TEMP/icon/AppIcon.xcassets/AppIcon.appiconset"
-          mkdir -p "$set_dir" "$RUNNER_TEMP/app-icon-catalog"
-          cp Resources/AppIcon.png "$set_dir/"
-          printf '{"info":{"author":"xcode","version":1}}' > "$RUNNER_TEMP/icon/AppIcon.xcassets/Contents.json"
-          printf '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$set_dir/Contents.json"
-          xcrun actool "$RUNNER_TEMP/icon/AppIcon.xcassets" \
-            --compile "$RUNNER_TEMP/app-icon-catalog" \
-            --platform iphoneos --minimum-deployment-target 17.0 \
-            --target-device iphone --target-device ipad \
-            --app-icon AppIcon \
-            --output-partial-info-plist "$RUNNER_TEMP/app-icon-catalog/partial.plist" \
-            --output-format human-readable-text
-          ls -la "$RUNNER_TEMP/app-icon-catalog"
-          test -s "$RUNNER_TEMP/app-icon-catalog/Assets.car"
+          Scripts/build_icon_catalog.sh "$RUNNER_TEMP/app-icon-catalog"
+          # For the record only: whether this run's catalog is byte-identical to
+          # the one in Git (it differs after an icon or Xcode change).
+          if cmp -s "$RUNNER_TEMP/app-icon-catalog/Assets.car" Release/app-icon-catalog/Assets.car; then
+            echo "Assets.car is byte-identical to Release/app-icon-catalog"
+          else
+            echo "Assets.car differs from Release/app-icon-catalog ($(head -n 1 Release/app-icon-catalog/build-info.txt) in Git)"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: app-icon-catalog

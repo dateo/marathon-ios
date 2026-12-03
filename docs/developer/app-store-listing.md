@@ -6,6 +6,7 @@ tags: [developer, app-store, release, listing]
 aliases: [store listing, app store connect, metadata, review notes]
 status: stable
 timestamp: "2026-12-03T15:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T15:00:00Z"}
 sources:
   - Info.plist
   - docs/privacy-policy.md
@@ -81,7 +82,7 @@ YOURS
 - The app talks only to your own stack: sign in with single sign-on or the stack's inbox token. Nothing goes to dateo; no analytics, no tracking.
 - No stack yet? Try the demo with sample data.
 
-marathon and this app are open source (AGPL-3.0): https://github.com/dateo/marathon
+marathon and this app are open source (Apache-2.0): https://github.com/dateo/marathon
 ```
 
 **What's New in This Version** (for 1.0.0): `The first release.`
@@ -145,3 +146,9 @@ Push notifications are sent by the user's own server through APNs when an agent 
   [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) (2.1: the app
   must be complete and reviewable; the demo covers it) and
   [Submit for review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-for-review).
+
+# Citations
+
+1. `Info.plist`: the version, the iPhone-only device family (`UIDeviceFamily`), the export compliance answer (`ITSAppUsesNonExemptEncryption`) and the plain-HTTP exception.
+2. `docs/privacy-policy.md`: the privacy policy URL and the App Privacy answer.
+3. `Sources/Marathon/Core/DemoStack.swift`: **Try the demo**, the sample data the reviewer and the screenshots use.
