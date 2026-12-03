@@ -2,6 +2,7 @@
 
 ## 2026-12-03
 
+* **Update**: The microphone in a conversation follows the stack's `SPEECH_TO_TEXT_APP` (default on): the app reads `app` from `GET /api/transcribe` and hides the microphone when it is off; a stack that does not say leaves it in ([Answer from the phone](how-to/answer-from-the-phone.md#how-do-i-dictate-a-message)).
 * **New**: Dictation in a conversation: the microphone beside the message box turns speech into text on the iPhone (Apple's on-device recognition only, `requiresOnDeviceRecognition`), live into the box, for up to a minute. The app asks for the microphone and speech recognition (`NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription`); the [privacy policy](privacy-policy.md) says the audio stays on the phone ([Answer from the phone](how-to/answer-from-the-phone.md#how-do-i-dictate-a-message)).
 * **Update**: The README's first sentence and the GitHub description in `.github/about.json` say marathon runs up to 64 coding agents (marathon's `MAX_AGENTS`), not one to five.
 * **Update**: [OpenSSF Baseline Level 1](developer/openssf-baseline.md) names the e-mail contact <info+security@dateo.io> next to GitHub's "Report a vulnerability" for OSPS-VM-02.01 and records the GitHub settings read on 2026-12-03 (private vulnerability reporting, secret scanning and push protection, ruleset `main` with no bypass actors, organisation two-factor requirement and default permission `read`); `security-insights.yml` is dated 2026-12-03.

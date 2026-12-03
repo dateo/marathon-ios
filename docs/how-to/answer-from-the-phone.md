@@ -5,8 +5,8 @@ description: "Answer decisions, dictate messages on the phone, questions, finish
 tags: [howto, inbox, a2ui, notifications, answer]
 aliases: [inbox, permission, allow, deny, reply, open points]
 status: stable
-timestamp: "2026-12-03T15:00:00Z"
-generated: {by: docs-agent/1, at: "2026-12-03T15:00:00Z"}
+timestamp: "2026-12-03T17:00:00Z"
+generated: {by: docs-agent/1, at: "2026-12-03T17:00:00Z"}
 sources:
   - Sources/Marathon/Features/Chat/Dictation.swift
   - Sources/Marathon/Features/Inbox/InboxView.swift
@@ -17,6 +17,7 @@ sources:
   - Sources/Marathon/Push/PushManager.swift
   - Sources/Marathon/Features/Chat/ChatView.swift
   - Sources/Marathon/App/AppModel.swift
+  - Sources/Marathon/Core/Models.swift
 ---
 
 # How do I answer from the phone?
@@ -105,6 +106,11 @@ for the microphone and for speech recognition.
 Where this iPhone has no on-device model for the language, the app says so and does not dictate;
 the keyboard's own microphone still works then.
 
+The stack's admin can take the microphone out of the app: `SPEECH_TO_TEXT_APP=off` in the stack's
+`.env` (the web UI's Settings page, **Speech to text**), then apply. The app asks the stack
+(`GET /api/transcribe`, its `app` field) when a conversation opens; a stack too old to say leaves
+the microphone in. This switch is separate from the web UI's microphone (`SPEECH_TO_TEXT`).
+
 # How do I find the request of a conversation?
 
 When a session waits in the inbox, its conversation shows the request as a strip at the top;
@@ -134,3 +140,4 @@ tap it to answer.
 5. `Sources/Marathon/Features/Chat/ChatView.swift`: the waiting strip in a conversation and the microphone.
 6. marathon `broker/a2ui.go`: the New session form.
 7. `Sources/Marathon/Features/Chat/Dictation.swift`: dictation on the phone (`requiresOnDeviceRecognition`).
+8. `Sources/Marathon/Core/Models.swift`: `SpeechInfo`, the stack's `app` switch for the microphone.

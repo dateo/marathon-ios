@@ -30,6 +30,8 @@ struct ChatView: View {
     @State private var dictationBase = ""
     /// Which dictation may still write into the draft: sending ends it.
     @State private var dictationRun = UUID()
+    /// Whether the stack lets this app dictate (`SPEECH_TO_TEXT_APP`); on until it says otherwise.
+    @State private var dictationOn = true
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -87,6 +89,7 @@ struct ChatView: View {
         }
         .renameSession($renaming) { Task { await loadLive() } }
         .polling(every: 4) { await loadLive() }
+        .task { await loadSpeech() }
         .dateoScreen()
         .polling(every: 3) { await load() }
     }
@@ -121,7 +124,7 @@ struct ChatView: View {
                     .lineLimit(1...8)
                     .focused($composing)
                     .padding(.vertical, 10)
-                dictateButton
+                if dictationOn { dictateButton }
                 if canStop {
                     Button { Task { await stop() } } label: { IconView(.square, size: 16).frame(width: 36, height: 36) }
                         .foregroundStyle(Theme.danger)
@@ -154,6 +157,15 @@ struct ChatView: View {
               let a = r.agents.first(where: { $0.agent == agent }) else { return }
         live = a.sessions?.first { $0.sessionId == session }
         canRename = a.has("rename")
+    }
+
+    /// `GET /api/transcribe`: the stack's switch for this app's microphone. A
+    /// stack too old to say, or one that cannot be asked, leaves it on.
+    private func loadSpeech() async {
+        guard let client = model.client,
+              let r = try? await client.get("/api/transcribe", as: SpeechInfo.self) else { return }
+        dictationOn = r.app ?? true
+        if !dictationOn { dictation.stop() }
     }
 
     private func load() async {

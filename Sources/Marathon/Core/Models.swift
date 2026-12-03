@@ -339,3 +339,14 @@ struct UsageResponse: Decodable, Sendable {
     var daily: [Daily]?
     var sessions: [Session]?
 }
+
+// MARK: - /api/transcribe
+
+/// Where the stack lets you dictate: `web` in the web UI (whisper runs on the
+/// stack), `app` in this app (on the phone, `SPEECH_TO_TEXT_APP`). Older
+/// stacks send only `on`, the web UI's.
+struct SpeechInfo: Decodable, Sendable {
+    var on: Bool?
+    var web: Bool?
+    var app: Bool?
+}
