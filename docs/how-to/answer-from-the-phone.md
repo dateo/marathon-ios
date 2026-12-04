@@ -103,7 +103,9 @@ language of the phone (English where the phone's language has none). The audio i
 your stack, to Apple or anywhere else, and it costs your stack nothing. The first time, iOS asks
 for the microphone and for speech recognition.
 
-Where this iPhone has no on-device model for the language, the app says so and does not dictate;
+The app uses the first on-device model it finds: the phone's language and region, the same
+language in another region (English, US for English, UK), then the phone's other languages.
+Where this iPhone has no on-device model for any of them, the app says so and does not dictate;
 the keyboard's own microphone still works then.
 
 The stack's admin can take the microphone out of the app: `SPEECH_TO_TEXT_APP=off` in the stack's
@@ -123,7 +125,7 @@ tap it to answer.
 | **Not delivered** with "… is no longer running in pane …" | The session the request belongs to has ended | Resume the session (Sessions tab) and answer again, or answer in the terminal |
 | "Not sent." with "Your sign-in is no longer valid" | The token or SSO session ended | Sign in again; nothing you sent was lost |
 | "No dictation." with "… is off for marathon" | Microphone or speech recognition was not allowed | Allow both in Settings › marathon |
-| "No dictation." with "This iPhone cannot recognize … on the device" | No on-device model for the phone's language | Use the keyboard's microphone, or switch the phone's language |
+| "No dictation." with "This iPhone has no on-device speech model for …" | No on-device model for the phone's language, nor for the same language in another region or the phone's other languages | Turn on Dictation in Settings › General › Keyboard and add the language under Dictation Languages, so the iPhone downloads its model; meanwhile use the keyboard's microphone |
 | "The stack does not answer." at the top of the inbox | The phone lost the stack (VPN off, broker restarting) | The app tries again every few seconds |
 
 # Limitations

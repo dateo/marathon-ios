@@ -2,6 +2,7 @@
 
 ## 2026-12-04
 
+* **Fix**: Dictation no longer gives up when the phone has no on-device model for its exact language and region (seen with English, UK): it takes the first on-device model of the same language in another region, then of the phone's other preferred languages. Without any, the message says to add the language under Settings › General › Keyboard › Dictation Languages so the iPhone downloads the model ([Answer from the phone](how-to/answer-from-the-phone.md#how-do-i-dictate-a-message)). Build 8.
 * **New**: The app catches up with marathon's web UI from 2026-12-02 to 2026-12-04 (the phone's share of it):
   * **Inbox**: each request names its session (`sessionTitle` of `GET /api/inbox`) in the list and the request, and the conversation it opens carries that name.
   * **Photos and files in a conversation**: the paperclip beside the message box picks photos (sent as JPEG), takes one with the camera or picks files, up to 10 of up to 20 MB per message; each uploads at once (`POST /api/chat/upload`) and the message names it as an `Attached:` line, shown as a chip that opens the file. Only for agents whose relay announces `uploads`. The camera text in `NSCameraUsageDescription` says so.
