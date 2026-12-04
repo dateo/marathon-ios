@@ -28,10 +28,39 @@ final class Dictation {
 
     var isActive: Bool { state != .idle }
 
-    /// The recognizer for the phone's language, or for English when the
-    /// phone's language has none.
+    /// The recognizer to dictate with: the first that works on the device, in
+    /// this order: the phone's language and region (English, UK), the same
+    /// language in other regions (English, US), the phone's other preferred
+    /// languages, then English. A model the phone has not downloaded does not
+    /// count; without any, the phone's own recognizer explains the problem.
     static func recognizer() -> SFSpeechRecognizer? {
-        SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+        let first = SFSpeechRecognizer(locale: Locale.current)
+        for id in candidates() {
+            if let r = SFSpeechRecognizer(locale: Locale(identifier: id)), r.supportsOnDeviceRecognition { return r }
+        }
+        return first ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    }
+
+    /// Locale identifiers to try, without repeats, in the order above.
+    static func candidates() -> [String] {
+        let supported = SFSpeechRecognizer.supportedLocales().map(\.identifier)
+        var out: [String] = []
+        func add(_ id: String) {
+            let norm = id.replacingOccurrences(of: "_", with: "-")
+            if !out.contains(norm) { out.append(norm) }
+        }
+        func sameLanguage(_ id: String) -> [String] {
+            let lang = Locale(identifier: id).language.languageCode?.identifier ?? ""
+            return supported.filter { Locale(identifier: $0).language.languageCode?.identifier == lang }.sorted()
+        }
+        add(Locale.current.identifier)
+        sameLanguage(Locale.current.identifier).forEach(add)
+        for p in Locale.preferredLanguages {
+            add(p)
+            sameLanguage(p).forEach(add)
+        }
+        add("en-US")
+        return out
     }
 
     /// Starts listening. `update` gets the whole text heard so far, again and
@@ -54,7 +83,7 @@ final class Dictation {
         }
         guard recognizer.supportsOnDeviceRecognition else {
             let name = Locale.current.localizedString(forIdentifier: recognizer.locale.identifier) ?? recognizer.locale.identifier
-            fail("This iPhone cannot recognize \(name) on the device, and marathon does not send audio elsewhere. Use the keyboard's microphone instead.")
+            fail("This iPhone has no on-device speech model for \(name), and marathon does not send audio elsewhere. Turn on Dictation in Settings › General › Keyboard and add \(name) under Dictation Languages; the iPhone downloads the model, then try again. Until then, use the keyboard's microphone.")
             return
         }
 
