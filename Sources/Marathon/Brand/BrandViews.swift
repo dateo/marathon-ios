@@ -125,10 +125,62 @@ private struct MarkPartShape: Shape {
 struct AgentChip: View {
     var agent: String
     var body: some View {
+        let look = AppModel.shared.looks[agent]
+        let name = AppModel.shared.agentName(agent)
         HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 10, height: 10)
-            Text(agent).font(.labelText).foregroundStyle(Theme.fg)
+            AgentMarker(agent: agent, look: look, size: 10)
+            Text(name).font(.labelText).foregroundStyle(Theme.fg)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name == agent ? agent : "\(name), \(agent)")
+    }
+}
+
+/// An agent's icon: the logo an admin chose, else its identity colour as a square.
+struct AgentMarker: View {
+    var agent: String
+    var look: AgentLook?
+    /// The square's size; a logo is drawn larger, to read as one.
+    var size: CGFloat = 10
+
+    var body: some View {
+        if let icon = look?.brandIcon {
+            AgentBrandIconView(icon: icon, size: size + 6)
+        } else {
+            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: size, height: size)
+        }
+    }
+}
+
+/// A brand logo, filled in its colour (or the text colour); the generic icon is Lucide's Sparkles.
+struct AgentBrandIconView: View {
+    var icon: AgentBrandIcon
+    var size: CGFloat = 16
+
+    var body: some View {
+        Group {
+            if let path = icon.unitPath {
+                BrandIconShape(path: path).fill(colour, style: FillStyle(eoFill: false))
+                    .frame(width: size, height: size)
+            } else {
+                IconView(.sparkles, size: size).foregroundStyle(Theme.fgMuted)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The brand's own colour: logos keep it, as on the web (the one exception
+    /// to Theme colours, like the terminal). A logo without a colour follows the text.
+    private var colour: Color {
+        guard let hex = icon.hexColour, let v = UInt32(hex.dropFirst(), radix: 16) else { return Theme.fg }
+        return Color(uiColor: UIColor(hex: v))
+    }
+}
+
+private struct BrandIconShape: Shape {
+    var path: Path
+    func path(in rect: CGRect) -> Path {
+        path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: rect.width / 24, y: rect.height / 24))
     }
 }

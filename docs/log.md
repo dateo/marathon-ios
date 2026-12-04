@@ -1,5 +1,21 @@
 # Documentation update log
 
+## 2026-12-04
+
+* **New**: The app catches up with marathon's web UI from 2026-12-02 to 2026-12-04 (the phone's share of it):
+  * **Inbox**: each request names its session (`sessionTitle` of `GET /api/inbox`) in the list and the request, and the conversation it opens carries that name.
+  * **Photos and files in a conversation**: the paperclip beside the message box picks photos (sent as JPEG), takes one with the camera or picks files, up to 10 of up to 20 MB per message; each uploads at once (`POST /api/chat/upload`) and the message names it as an `Attached:` line, shown as a chip that opens the file. Only for agents whose relay announces `uploads`. The camera text in `NSCameraUsageDescription` says so.
+  * **Pictures in a conversation**: tool screenshots (browser, VM) show small under their steps and pasted pictures under your message, loaded through `GET /api/chat/image`; a tap shows one large, to zoom and share.
+  * **Queued messages**: a message sent while the agent works shows at once, marked **Queued**, until the transcript has it; one the agent read within its turn says **Read while the agent worked** (`midTurn`).
+  * **Session details**: the info button in a conversation lists what the session worked with, found in its conversation as the web UI's Session tab finds it: issues and merge requests (GitHub, GitLab, Azure DevOps, Jira), files read and changed, skills (**by you** for `/name`), MCP servers with their tools, pictures and pages.
+  * **File viewer**: files open from the session details and the attachment chips (`GET /api/file`): pictures as pictures, Markdown and HTML with **Preview | Code** (HTML from its signed `/files/…` link in a web view without the app's sign-in or stored data), anything else as numbered lines.
+  * **Artifact library** under More: the published artifacts of every account in the stack (`GET /api/artifacts`), with search; one opens as its local copy (`/artifact-view/…`), with its history and a link to the original. **Add its artifacts** starts the import session of an agent (`POST /api/artifacts/import`); admins can forget a copy.
+  * **Agent names and icons**: every agent chip shows the name an admin gave it and its icon (`look` in `GET /api/activity`; NVIDIA and AMD from Simple Icons, CC0-1.0, or Other AI; the stack's other two logos are not bundled in the app, so those agents keep their colour); admins set them from the agent's menu on the Agents tab (`PUT /api/agents/look`, admin from `GET /api/me`). `make assets` now also generates `Brand/AgentBrandIcons.swift` from marathon's `lib/brandicons.js`.
+  * **Agent ports**: an agent's menu opens its forwarded ports (`GET /api/ports`), and a link to `localhost:<port>` or the agent's own name in a conversation opens through the stack's forwarded port.
+  * **Local-model agents** have no terminal, as on the web: no tmux in their menu, swipe actions or conversation; a session started on one says so instead of opening the terminal.
+  * **New session**: long choices (folders, earlier sessions) have a filter; switching the agent keeps **More folders to give access to**.
+  * New Lucide icons: paperclip, camera, image, file, external-link, eye, code, git-pull-request, circle-dot, sparkles, library, globe, wrench, book-open.
+
 ## 2026-12-03
 
 * **Update**: The microphone in a conversation follows the stack's `SPEECH_TO_TEXT_APP` (default on): the app reads `app` from `GET /api/transcribe` and hides the microphone when it is off; a stack that does not say leaves it in ([Answer from the phone](how-to/answer-from-the-phone.md#how-do-i-dictate-a-message)).

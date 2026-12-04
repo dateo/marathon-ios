@@ -5,10 +5,11 @@
 hooks:
 	git config core.hooksPath Scripts/hooks
 
-# The Lucide icons and the marathon mark as SwiftUI shapes, from a marathon checkout next to this one.
+# The Lucide icons, the agents' brand icons and the marathon mark as SwiftUI shapes, from a marathon checkout next to this one.
 assets:
 	python3 -I Scripts/generate_assets.py --brand ../marathon/docs/images/brand \
-		--lucide ../marathon/broker/webui/node_modules/lucide-react/dist/esm/icons
+		--lucide ../marathon/broker/webui/node_modules/lucide-react/dist/esm/icons \
+		--brand-icons ../marathon/broker/webui/src/lib/brandicons.js
 
 # Resources/AppIcon.png from the brand master.
 icon:

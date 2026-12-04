@@ -23,6 +23,8 @@ struct AgentActivity: Decodable, Identifiable, Hashable, Sendable {
     var model: String?
     /// Sessions a container restart stopped, to resume or forget.
     var restarted: [RestartedSession]?
+    /// The name and icon an admin gave the agent (broker/agentlook.go).
+    var look: AgentLook?
 
     var id: String { agent }
     var isLocal: Bool { local == true }
@@ -30,6 +32,17 @@ struct AgentActivity: Decodable, Identifiable, Hashable, Sendable {
     var needsLogin: Bool { connected == true && !isLocal && (identity?["email"] ?? "").isEmpty }
     var email: String { identity?["email"] ?? identity?["label"] ?? "" }
     func has(_ feature: String) -> Bool { features?.contains(feature) ?? false }
+}
+
+/// `look` in /api/activity: `name` (empty: the agent's id), `icon` (`""`,
+/// a brand logo or `ai`) and where the name comes from
+/// (`set` on the Agents page, `env` from `AGENT_N_LABEL`).
+struct AgentLook: Codable, Hashable, Sendable {
+    var name: String?
+    var icon: String?
+    var from: String?
+
+    var brandIcon: AgentBrandIcon? { icon.flatMap { AgentBrandIcon(rawValue: $0) } }
 }
 
 struct RestartedSession: Decodable, Identifiable, Hashable, Sendable {
@@ -120,6 +133,11 @@ struct ChatResponse: Decodable, Sendable {
 
 struct ChatEntry: Decodable, Identifiable, Hashable, Sendable {
     struct Usage: Decodable, Hashable, Sendable { var `in`: Int64?; var out: Int64? }
+    /// A picture in the conversation: a tool's screenshot or one you pasted,
+    /// fetched with `GET /api/chat/image?ref=`.
+    struct Picture: Decodable, Hashable, Sendable { var ref: String; var type: String?; var bytes: Int64? }
+    /// The page a browser tool's result shows.
+    struct Page: Decodable, Hashable, Sendable { var url: String?; var title: String? }
 
     var id: String
     var kind: String // user | marker | text | tool | result
@@ -133,6 +151,12 @@ struct ChatEntry: Decodable, Identifiable, Hashable, Sendable {
     var lines: Int?
     var model: String?
     var usage: Usage?
+    var images: [Picture]?
+    var page: Page?
+    /// A message you typed while the agent worked, read within the running turn.
+    var midTurn: Bool?
+    /// A `/name` command that started a skill.
+    var skill: Bool?
 }
 
 // MARK: - /api/sessions
@@ -338,6 +362,25 @@ struct UsageResponse: Decodable, Sendable {
     var agents: [Agent]?
     var daily: [Daily]?
     var sessions: [Session]?
+}
+
+// MARK: - /api/me
+
+struct MeResponse: Decodable, Sendable {
+    var user: String?
+    var admin: Bool?
+}
+
+// MARK: - /api/ports
+
+/// A port of an agent forwarded on the stack's host: `port` in the agent, `host` on the host.
+struct AgentPort: Decodable, Hashable, Sendable {
+    var port: Int
+    var host: Int
+}
+
+struct PortsResponse: Decodable, Sendable {
+    var agents: [String: [AgentPort]]?
 }
 
 // MARK: - /api/transcribe

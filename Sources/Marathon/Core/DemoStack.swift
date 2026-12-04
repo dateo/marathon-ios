@@ -91,6 +91,17 @@ actor DemoStack {
         case ("PUT", "/api/llm/model"):
             localModel = input["model"]?.string ?? localModel
             return Data()
+        case ("GET", "/api/me"): return json(["user": "", "admin": false])
+        case ("GET", "/api/ports"): return json(["agents": [:]])
+        case ("GET", "/api/artifacts"):
+            return json(["artifacts": [], "agents": [["agent": "agent-1", "account": "demo@example.com", "ready": true]]])
+        case ("POST", "/api/artifacts/import"): return json(["ok": true, "agent": "agent-1", "pane": "%9"])
+        case ("POST", "/api/chat/upload"):
+            let name = input["name"]?.string ?? "file"
+            return json(["path": .string("/home/developer/chat-uploads/demo/\(name)"), "name": .string(name), "bytes": .number(0)])
+        case ("GET", "/api/file"):
+            let path = query["path"] ?? ""
+            return Data("This is the demo: the file viewer shows \(path) from the agent here.\n".utf8)
         case ("GET", "/api/push/status"): return json(["enabled": false, "devices": []])
         case ("POST", "/api/push/test"): return json(["results": []])
         case ("POST", _) where path.hasPrefix("/api/push/") || path.hasPrefix("/api/phei/teams/"):

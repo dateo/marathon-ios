@@ -137,6 +137,18 @@ struct BrokerClient: Sendable {
         return data
     }
 
+    /// A GET whose headers matter too (the file viewer's type and grant).
+    func dataWithHeaders(_ path: String, query: [String: String] = [:]) async throws -> (Data, HTTPURLResponse?) {
+        if config.isDemo { return (try await DemoStack.shared.answer("GET", path, query: query, body: nil), nil) }
+        let (data, resp) = try await session.data(for: request("GET", path, query, body: nil))
+        guard let http = resp as? HTTPURLResponse else { throw BrokerError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? ""
+            throw BrokerError.http(http.statusCode, msg)
+        }
+        return (data, http)
+    }
+
     func get<T: Decodable>(_ path: String, query: [String: String] = [:], as: T.Type = T.self) async throws -> T {
         let d = try await data("GET", path, query: query)
         do { return try Self.decoder.decode(T.self, from: d) } catch { throw BrokerError.badResponse }
@@ -145,6 +157,13 @@ struct BrokerClient: Sendable {
     @discardableResult
     func post<B: Encodable>(_ path: String, _ body: B) async throws -> JSONValue {
         let d = try await data("POST", path, body: try JSONEncoder().encode(body))
+        if d.isEmpty { return .null }
+        return (try? Self.decoder.decode(JSONValue.self, from: d)) ?? .null
+    }
+
+    @discardableResult
+    func put<B: Encodable>(_ path: String, _ body: B) async throws -> JSONValue {
+        let d = try await data("PUT", path, body: try JSONEncoder().encode(body))
         if d.isEmpty { return .null }
         return (try? Self.decoder.decode(JSONValue.self, from: d)) ?? .null
     }

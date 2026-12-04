@@ -24,10 +24,12 @@ struct InboxItem: Decodable, Identifiable, Hashable, Sendable {
     /// Who asked: "phei" for questions phei put in the inbox.
     var source: String?
     var deadline: Date?
+    /// The session's title or first prompt (empty when the stack does not know it).
+    var sessionTitle: String?
     var a2ui: [JSONValue]
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, agent, sessionId, cwd, created, summary, status, error, tool, openItems, background, urgency, deadline, a2ui, source
+        case id, kind, agent, sessionId, cwd, created, summary, status, error, tool, openItems, background, urgency, deadline, a2ui, source, sessionTitle
     }
 
     init(from d: Decoder) throws {
@@ -48,7 +50,11 @@ struct InboxItem: Decodable, Identifiable, Hashable, Sendable {
         deadline = try c.decodeIfPresent(Date.self, forKey: .deadline)
         a2ui = try c.decodeIfPresent([JSONValue].self, forKey: .a2ui) ?? []
         source = try c.decodeIfPresent(String.self, forKey: .source)
+        sessionTitle = try c.decodeIfPresent(String.self, forKey: .sessionTitle)
     }
+
+    /// The session's name, or nil when the stack does not know it.
+    var sessionName: String? { sessionTitle.flatMap { $0.isEmpty ? nil : $0 } }
 
     /// The kind as the web UI and stackctl name it (StatusBadge words).
     var badge: KindBadge { KindBadge(kind: kind, background: background ?? 0, open: openItems?.count ?? 0) }

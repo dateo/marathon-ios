@@ -94,6 +94,15 @@ struct InboxRow: View {
                     .accessibilityLabel(Format.absolute(item.created))
             }
             Text(item.summary).font(.tableText).foregroundStyle(Theme.fg).lineLimit(3)
+            if let s = item.sessionName {
+                HStack(spacing: 4) {
+                    IconView(.messagesSquare, size: 14)
+                    Text(s).font(.captionText).lineLimit(1)
+                }
+                .foregroundStyle(Theme.fgMuted)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Session: \(s)")
+            }
             HStack(spacing: Theme.space(2)) {
                 Text(item.folder).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                 if item.status == "sending" { StatusBadge(word: "Sending…", tone: .info, icon: .loaderCircle, spinning: true) }
@@ -129,7 +138,7 @@ struct InboxItemView: View {
                 .toolbar {
                     if !item.sessionId.isEmpty {
                         ToolbarItem(placement: .topBarTrailing) {
-                            NavigationLink { ChatView(agent: item.agent, session: item.sessionId, title: item.agent) } label: {
+                            NavigationLink { ChatView(agent: item.agent, session: item.sessionId, title: item.sessionName ?? item.agent) } label: {
                                 IconView(.messagesSquare, size: 20)
                             }
                             .accessibilityLabel("Open the conversation")
@@ -144,7 +153,7 @@ struct InboxItemView: View {
                     .background(Theme.bgPage)
             }
         }
-        .navigationTitle(model.item(itemId)?.agent ?? "Request")
+        .navigationTitle(model.item(itemId).map { model.agentName($0.agent) } ?? "Request")
         .navigationBarTitleDisplayMode(.inline)
         .dateoScreen()
     }
@@ -157,6 +166,9 @@ struct InboxItemView: View {
                 StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
                 Spacer(minLength: 0)
                 Text(Format.relative(item.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+            }
+            if let s = item.sessionName {
+                Text("Session: \(s)").font(.labelText).foregroundStyle(Theme.fg).lineLimit(2)
             }
             Text(item.cwd).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1).truncationMode(.middle)
             if item.kind == "ask" {

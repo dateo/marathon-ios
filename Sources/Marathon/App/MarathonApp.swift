@@ -54,6 +54,13 @@ struct RootView: View {
                     guard phase == .active else { return }
                     await model.runInbox()
                 }
+                // Names, icons and ports of the agents, for every page.
+                .task(id: phase == .active ? model.config?.baseURL : nil) {
+                    while phase == .active, !Task.isCancelled {
+                        await model.refreshAgents()
+                        try? await Task.sleep(for: .seconds(30))
+                    }
+                }
             }
         }
     }
@@ -73,6 +80,10 @@ extension View {
 struct MoreView: View {
     var body: some View {
         List {
+            Section {
+                NavigationLink { ArtifactsView() } label: { row("Artifacts", .library) }
+            } header: { SectionHeader("Library") }
+            .dateoRow()
             Section {
                 NavigationLink { ContainersView() } label: { row("Containers", .container) }
                 NavigationLink { MCPView() } label: { row("MCP servers", .plug) }

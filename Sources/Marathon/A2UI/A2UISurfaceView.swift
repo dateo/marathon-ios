@@ -136,6 +136,8 @@ private struct A2UITextField: View {
 private struct A2UIChoicePicker: View {
     @Bindable var surface: A2UISurface
     var component: JSONValue
+    /// The filter of a long list (`filterable`).
+    @State private var filter = ""
 
     struct Option: Hashable { var label: String; var value: String }
 
@@ -144,14 +146,32 @@ private struct A2UIChoicePicker: View {
         let multi = component["variant"]?.string == "multipleSelection"
         let chips = component["displayStyle"]?.string == "chips"
         let path = A2UISurface.boundPath(component["value"]) ?? "/" + (component["id"]?.string ?? "choice")
-        let options = (component["options"]?.array ?? []).map {
+        let all = (component["options"]?.array ?? []).map {
             Option(label: $0["label"]?.string ?? "", value: $0["value"]?.string ?? $0["label"]?.string ?? "")
         }
         let selected = surface.selection(at: path)
+        let filterable = component["filterable"]?.bool == true
+        let needle = filter.trimmingCharacters(in: .whitespaces)
+        // The chosen ones stay visible while filtering.
+        let options = !filterable || needle.isEmpty ? all
+            : all.filter { selected.contains($0.value) || $0.label.localizedCaseInsensitiveContains(needle) }
 
         VStack(alignment: .leading, spacing: Theme.space(2)) {
             if !label.isEmpty { MarkdownText(label) }
             if multi { Text("Select all that apply").font(.captionText).foregroundStyle(Theme.fgSubtle) }
+            if filterable {
+                HStack(spacing: Theme.space(2)) {
+                    IconView(.search, size: 16).foregroundStyle(Theme.fgSubtle)
+                    TextField("Filter \(all.count) choices", text: $filter)
+                        .font(.bodyText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                .inputStyle()
+                if options.isEmpty {
+                    Text("Nothing matches \u{201C}\(needle)\u{201D}.").font(.captionText).foregroundStyle(Theme.fgMuted)
+                }
+            }
             if chips {
                 FlowLayout(spacing: Theme.space(2)) {
                     ForEach(options, id: \.self) { o in
