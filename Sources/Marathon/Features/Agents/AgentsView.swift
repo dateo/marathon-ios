@@ -13,6 +13,7 @@ struct AgentsView: View {
     @State private var newSessionAgent: NewSessionTarget?
     @State private var busy: Set<String> = []
     @State private var rowErrors: [String: String] = [:]
+    @State private var editingLook: AgentLookTarget?
 
     var body: some View {
         List {
@@ -52,6 +53,7 @@ struct AgentsView: View {
         .navigationDestination(item: $terminal) { t in TerminalScreen(agent: t.agent, pane: t.pane, title: t.title, mode: t.mode) }
         .navigationDestination(item: $request) { r in InboxItemView(itemId: r.id) }
         .navigationDestination(item: $newSessionAgent) { t in NewSessionView(agent: t.agent) }
+        .sheet(item: $editingLook) { t in AgentLookView(agent: t.agent) }
         .navigationTitle("Agents")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -83,8 +85,23 @@ struct AgentsView: View {
             Spacer()
             Text(agent.email).font(.captionText).foregroundStyle(Theme.fgSubtle).textCase(nil).lineLimit(1)
             Menu {
-                Button { terminal = TerminalTarget(agent: agent.agent) } label: { Label("Open the whole tmux", lucide: .squareTerminal) }
+                // A local-model agent has only its conversation: no terminal.
+                if !agent.isLocal {
+                    Button { terminal = TerminalTarget(agent: agent.agent) } label: { Label("Open the whole tmux", lucide: .squareTerminal) }
+                }
                 Button { newSessionAgent = NewSessionTarget(agent: agent.agent) } label: { Label("New session", lucide: .plus) }
+                if let ports = model.ports[agent.agent], !ports.isEmpty, let base = model.config?.baseURL {
+                    Menu {
+                        ForEach(ports, id: \.port) { p in
+                            if let url = AgentLinks.url(base: base, hostPort: p.host) {
+                                Link(destination: url) { Label("Port \(p.port)", lucide: .externalLink) }
+                            }
+                        }
+                    } label: { Label("Open a port", lucide: .globe) }
+                }
+                if model.isAdmin {
+                    Button { editingLook = AgentLookTarget(agent: agent.agent) } label: { Label("Name and icon", lucide: .pencil) }
+                }
                 if agent.needsLogin {
                     Button { terminal = TerminalTarget(agent: agent.agent, title: "Log in", mode: "login") } label: { Label("Log in", lucide: .logIn) }
                 }
@@ -92,7 +109,7 @@ struct AgentsView: View {
                 IconView(.ellipsis, size: 20).frame(width: 36, height: 32).contentShape(Rectangle())
             }
             .foregroundStyle(Theme.brand)
-            .accessibilityLabel("Actions for \(agent.agent)")
+            .accessibilityLabel("Actions for \(model.agentName(agent.agent))")
         }
     }
 
@@ -176,7 +193,7 @@ struct AgentsView: View {
                 Button { request = RequestTarget(id: item) } label: { Label(answerWord(s), lucide: .hand) }
                     .tint(Theme.warning)
             }
-            if let p = s.pane, !p.isEmpty {
+            if let p = s.pane, !p.isEmpty, !agent.isLocal {
                 Button { terminal = TerminalTarget(agent: agent.agent, pane: p, title: s.label) } label: {
                     Label("Terminal", lucide: .squareTerminal)
                 }
@@ -193,7 +210,7 @@ struct AgentsView: View {
             if let item = s.waitingItem, !item.isEmpty {
                 Button { request = RequestTarget(id: item) } label: { Label(answerWord(s), lucide: .hand) }
             }
-            if let p = s.pane, !p.isEmpty {
+            if let p = s.pane, !p.isEmpty, !agent.isLocal {
                 Button { terminal = TerminalTarget(agent: agent.agent, pane: p, title: s.label) } label: {
                     Label("Open in the terminal", lucide: .squareTerminal)
                 }
@@ -217,6 +234,7 @@ struct AgentsView: View {
         guard let client = model.client else { return }
         do {
             agents = try await client.get("/api/activity", as: ActivityResponse.self).agents
+            model.noteAgents(agents)
             error = nil
         } catch {
             if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
@@ -407,15 +425,22 @@ struct NewSessionView: View {
     @State private var surface: A2UISurface?
     @State private var error: String?
     @State private var started: TerminalTarget?
+    /// A local-model agent's new session: it has no terminal to open.
+    @State private var startedLocal: String?
 
     var body: some View {
         Group {
-            if let surface {
+            if let a = startedLocal {
+                EmptyState(icon: .circleCheck, title: "Session started",
+                           message: "\(model.agentName(a)) runs on the stack's own model and has no terminal. Its session shows on the Agents tab in a moment; open its conversation there.")
+            } else if let surface {
                 A2UISurfaceView(surface: surface) { button, context in
                     let r = try await model.client?.action(name: button.event, surfaceId: surface.surfaceId,
                                                            sourceComponentId: button.id, context: context)
                     let a = r?["agent"]?.string ?? context["agent"]?.strings.first ?? agent ?? ""
-                    if !a.isEmpty {
+                    if !a.isEmpty, model.isLocal(a) {
+                        startedLocal = a
+                    } else if !a.isEmpty {
                         let pane = r?["pane"]?.string
                         started = TerminalTarget(agent: a, pane: (pane?.isEmpty == false) ? pane : nil, title: "Started on \(a)")
                     }
@@ -446,7 +471,7 @@ struct NewSessionView: View {
                 return
             }
             if let keep {
-                for key in ["folder", "prompt"] {
+                for key in ["folder", "prompt", "addDirsText"] {
                     if let v = keep[key]?.string, !v.isEmpty { s.setText(v, at: "/\(key)") }
                 }
             }

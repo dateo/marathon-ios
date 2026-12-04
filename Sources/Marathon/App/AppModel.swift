@@ -25,6 +25,17 @@ final class AppModel {
 
     let push = PushManager()
 
+    /// The agents' names and icons from `/api/activity` (`look`), for every
+    /// AgentChip, and which agents run on the stack's own model server: those
+    /// have only their conversation, no terminal.
+    private(set) var looks: [String: AgentLook] = [:]
+    private(set) var localAgents: Set<String> = []
+    /// The agents' forwarded ports (`/api/ports`): port in the agent -> port on the stack's host.
+    private(set) var ports: [String: [AgentPort]] = [:]
+    /// Whether the stack takes this sign-in for an admin's (`/api/me`): the
+    /// inbox token is, an SSO session from the app never is.
+    private(set) var isAdmin = false
+
     /// Why the sign-in screen shows again (a session ended), and the address to offer.
     var signInReason: String?
     var lastAddress: String {
@@ -77,6 +88,10 @@ final class AppModel {
         items = []
         inboxVersion = 0
         inboxLoaded = false
+        looks = [:]
+        localAgents = []
+        ports = [:]
+        isAdmin = false
     }
 
     func signOut() async {
@@ -131,6 +146,36 @@ final class AppModel {
     }
 
     func item(_ id: String) -> InboxItem? { items.first { $0.id == id } }
+
+    // MARK: Agents
+
+    /// Keeps the agents' names, icons and kinds from an activity report.
+    func noteAgents(_ agents: [AgentActivity]) {
+        var next: [String: AgentLook] = [:]
+        for a in agents { if let l = a.look { next[a.agent] = l } }
+        if next != looks { looks = next }
+        let locals = Set(agents.filter(\.isLocal).map(\.agent))
+        if locals != localAgents { localAgents = locals }
+    }
+
+    /// The agent's given name, or its id.
+    func agentName(_ agent: String) -> String {
+        if let n = looks[agent]?.name, !n.isEmpty { return n }
+        return agent
+    }
+
+    func isLocal(_ agent: String) -> Bool { localAgents.contains(agent) }
+
+    /// Fetches the activity once for names, icons and kinds, and the forwarded ports.
+    func refreshAgents() async {
+        guard let client else { return }
+        if let r = try? await client.get("/api/activity", as: ActivityResponse.self) { noteAgents(r.agents) }
+        if let me = try? await client.get("/api/me", as: MeResponse.self) { isAdmin = me.admin ?? false }
+        if let p = try? await client.get("/api/ports", as: PortsResponse.self) {
+            let next = p.agents ?? [:]
+            if next != ports { ports = next }
+        }
+    }
 
     /// Badge = open requests; notifications of requests answered elsewhere go away.
     private func syncNotifications() async {

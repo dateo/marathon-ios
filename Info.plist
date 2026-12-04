@@ -24,7 +24,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>marathon scans the sign-in QR code that stackctl shows.</string>
+	<string>marathon scans the sign-in QR code that stackctl shows, and takes photos you send to an agent in a conversation.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>marathon listens while you dictate a message; the audio stays on this iPhone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

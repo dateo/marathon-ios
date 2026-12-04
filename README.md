@@ -28,7 +28,7 @@ Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 
 ### Answer from your phone
 
-- **The inbox, natively.** Decisions, questions, finished turns with their open points,
+- **The inbox, natively.** Each request names its session. Decisions, questions, finished turns with their open points,
   `ask_user` questions, interrupted sessions and startup questions. Every request is the
   broker's [A2UI](docs/developer/developer-guide.md#how-is-an-inbox-request-rendered) v1.0
   surface, drawn with native controls: text fields, choices as chips or a list, and the answer
@@ -51,8 +51,14 @@ Linux with [xtool](https://github.com/xtool-org/xtool), without Xcode.
 - **Rename sessions.** Give a session your own name from the conversation or the Sessions tab;
   an empty name brings back its own title.
 - **Conversations.** Your messages, the agent's answers as Markdown with code you can copy, and
-  the steps it took as one line you can open. Write the next prompt, stop a turn, or resume an
-  ended session by writing to it.
+  the steps it took as one line you can open, with the screenshots its tools took. Write the next
+  prompt with photos, the camera or files attached, stop a turn, or resume an ended session by
+  writing to it. A message sent while the agent works shows as queued until it reads it.
+- **Session details and files.** The issues and merge requests a session worked on, the files it
+  read and changed, the skills and MCP servers it used; files open in a viewer with Markdown and
+  HTML previews.
+- **Artifact library.** The published artifacts of every account in the stack, opened from the
+  stack's own copy.
 - **Terminal.** The agent's tmux in the app, through the stack's host worker, with a key bar for
   Esc, Tab, Ctrl, the arrows and the tmux prefix, and a sheet of tmux shortcuts. Detach ends only
   the view; tmux and the agent keep running.

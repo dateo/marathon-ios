@@ -7,6 +7,7 @@ attribution notices are in [NOTICE](NOTICE). It includes or uses the following t
 |---|---|---|
 | IBM Plex Sans and IBM Plex Mono, by IBM Corp. | Bundled fonts in `Sources/Marathon/Resources/Fonts/` | SIL Open Font License 1.1 |
 | Lucide icons, by Lucide Icons and Contributors (some icons derived from Feather, by Cole Bemis) | Icon outlines converted into `Sources/Marathon/Brand/LucideIcons.swift` by `Scripts/generate_assets.py` | ISC (Feather-derived icons: MIT) |
+| Simple Icons 16.39.0 (the NVIDIA and AMD logos only), by Simple Icons Collaborators | Logo outlines converted into `Sources/Marathon/Brand/AgentBrandIcons.swift` by `Scripts/generate_assets.py`, from marathon's web UI; the logos remain their owners' trademarks and only say what an agent runs on | CC0 1.0 Universal |
 | SwiftTerm, by Miguel de Icaza and contributors | Swift package dependency (1.2.5), used for the terminal view | MIT |
 
 The marathon mark and wordmark (`docs/images/brand/`, and the outlines in
