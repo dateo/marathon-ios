@@ -23,6 +23,9 @@
 #
 # The API key file must be ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8
 # (or set ASC_KEY_FILE).
+#
+# Any of these variables can also go into .env in the repository root (see
+# .env.example); the environment wins over .env.
 set -euo pipefail
 
 upload=1
@@ -30,6 +33,23 @@ upload=1
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
+
+# Settings from .env in the repository root (git ignores it; .env.example
+# lists them). A variable already set in the environment wins. Only
+# KEY=value lines are read, nothing is executed; a leading ~/ is your home.
+if [ -f "$root/.env" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+        line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^export[[:space:]]\{1,\}//')
+        case $line in '' | '#'*) continue ;; esac
+        key=${line%%=*}
+        val=${line#*=}
+        case $key in '' | [0-9]* | *[!A-Za-z0-9_]*) continue ;; esac
+        case $val in \"*\") val=${val#\"}; val=${val%\"} ;; \'*\') val=${val#\'}; val=${val%\'} ;; esac
+        case $val in '~/'*) val="$HOME/${val#'~/'}" ;; esac
+        eval "isset=\${$key+x}"
+        [ -n "$isset" ] || export "$key=$val"
+    done < "$root/.env"
+fi
 release_dir=${MARATHON_RELEASE_DIR:-$HOME/.config/marathon/release}
 DIST_P12=${DIST_P12:-$release_dir/distribution.p12}
 DIST_P12_PASSWORD_FILE=${DIST_P12_PASSWORD_FILE:-$release_dir/distribution.pass}
