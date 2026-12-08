@@ -67,8 +67,16 @@ extension View {
     /// The small marathon symbol at the leading edge of the top bar (Mobile 3.1).
     func brandToolbar() -> some View {
         toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                MarathonMark(kind: .symbolSmall, height: 24)
+            if #available(iOS 26, *) {
+                // Without glass on iOS 26 (UIDesignRequiresCompatibility already turns it off).
+                ToolbarItem(placement: .topBarLeading) {
+                    MarathonMark(kind: .symbolSmall, height: 24)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) {
+                    MarathonMark(kind: .symbolSmall, height: 24)
+                }
             }
         }
     }
