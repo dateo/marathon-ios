@@ -34,14 +34,14 @@ struct SessionsView: View {
             if !workerConnected {
                 Banner(tone: .warning, title: "Resume and delete are not available.",
                        message: "They need the stack's host service. Run stackctl serve on the stack's host.")
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let error, !sessions.isEmpty {
-                Banner.error("The sessions could not be updated.", error) { await load() }.listRowBackground(Color.clear)
+                Banner.error("The sessions could not be updated.", error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(errors.sorted(by: { $0.key < $1.key }), id: \.key) { agent, msg in
                 Banner(tone: .warning, title: "\(model.agentName(agent)) did not report its sessions.",
-                       message: Problem.plain(msg) + " Its sessions show again when it reports.").listRowBackground(Color.clear)
+                       message: Problem.plain(msg) + " Its sessions show again when it reports.").listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let job { JobStatusRow(job: job).dateoRow() }
             Section {
@@ -81,7 +81,7 @@ struct SessionsView: View {
             .dateoRow()
         }
         .dateoList()
-        .searchable(text: $search, prompt: "Title, folder, branch…")
+        .safeAreaInset(edge: .top, spacing: 0) { SearchField(prompt: "Title, folder, branch…", text: $search) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

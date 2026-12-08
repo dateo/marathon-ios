@@ -40,7 +40,7 @@ struct AgentLookView: View {
                 .dateoRow()
                 if let error {
                     Banner(tone: .danger, title: "Not saved.", message: Problem.sentence(error))
-                        .listRowBackground(Color.clear)
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             }
             .dateoList()

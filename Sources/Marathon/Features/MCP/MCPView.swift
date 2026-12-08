@@ -21,12 +21,12 @@ struct MCPView: View {
 
     var body: some View {
         List {
-            if let error, data != nil { Banner.error(errorTitle, error) { await load() }.listRowBackground(Color.clear) }
+            if let error, data != nil { Banner.error(errorTitle, error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden) }
             if let job { JobStatusRow(job: job).dateoRow() }
             if let older = data?.olderRelays, !older.isEmpty {
                 Banner(tone: .warning, title: "\(older.joined(separator: ", ")) cannot report MCP servers yet.",
                        message: "Rebuild the agent image once (More › Containers › Update).")
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let servers = data?.config?.servers {
                 Section {

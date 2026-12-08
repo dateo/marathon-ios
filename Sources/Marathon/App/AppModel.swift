@@ -5,7 +5,36 @@ import UserNotifications
 import SwiftUI
 
 /// The bottom navigation (Mobile 3.2): marathon's phone destinations, then More.
+/// `more` shows the page last chosen in the More sheet, with More active in the bar.
 enum Tab: Hashable { case agents, inbox, sessions, more }
+
+/// The pages that live under More (Mobile 3.2), in the sidebar's order.
+enum MorePage: String, CaseIterable, Identifiable {
+    case usage, containers, mcp, teams, artifacts, channels, settings
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .usage: return "Usage"
+        case .containers: return "Containers"
+        case .mcp: return "MCP servers"
+        case .teams: return "Teams"
+        case .artifacts: return "Artifacts"
+        case .channels: return "Channels"
+        case .settings: return "Settings"
+        }
+    }
+    var icon: Lucide {
+        switch self {
+        case .usage: return .chartColumn
+        case .containers: return .container
+        case .mcp: return .plug
+        case .teams: return .users
+        case .artifacts: return .library
+        case .channels: return .radioTower
+        case .settings: return .settings
+        }
+    }
+}
 
 /// The colour scheme chosen under More: the system's, or always light or dark.
 enum SchemeChoice: String, CaseIterable, Identifiable {
@@ -53,6 +82,10 @@ final class AppModel {
     }
 
     var tab: Tab = .inbox
+    /// The More sheet is open; it does not switch the tab.
+    var showMore = false
+    /// The page under More that the `more` tab shows.
+    var morePage: MorePage = .usage
     /// Full-screen tasks on screen (a conversation, the terminal, a request): while
     /// any is shown, the bottom navigation hides (Mobile 3.2).
     var fullScreenTasks = 0

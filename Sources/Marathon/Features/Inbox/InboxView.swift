@@ -11,9 +11,9 @@ struct InboxView: View {
         List {
             if model.config?.isDemo == true {
                 Banner(tone: .info, title: "This is the demo, with sample data.",
-                       message: "Answer the requests, open the agents, the terminal and the other tabs. Sign out under More › Settings to connect your stack.")
+                       message: "Answer the requests, open the agents, the terminal and the other tabs. Sign out under More to connect your stack.")
                     .listRowInsets(EdgeInsets(top: Dateo.space2, leading: Dateo.space4, bottom: Dateo.space2, trailing: Dateo.space4))
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             // Offline: the last known requests stay, with their time (Mobile 6).
             if let err = model.inboxError {
@@ -21,7 +21,7 @@ struct InboxView: View {
                        message: Problem.plain(err) + " The requests below are the last known; they update when the stack answers.",
                        actionTitle: "Retry", action: { await model.refreshInbox() })
                     .listRowInsets(EdgeInsets(top: Dateo.space2, leading: Dateo.space4, bottom: Dateo.space2, trailing: Dateo.space4))
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if !needs.isEmpty {
                 Section { ForEach(needs) { row($0) } } header: { SectionHeader("Needs you") }

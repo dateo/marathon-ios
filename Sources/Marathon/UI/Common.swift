@@ -490,3 +490,34 @@ extension View {
         }
     }
 }
+
+/// A search field as a dateo input (not the system's glass capsule): `bg-surface`,
+/// 1 px `control-border`, `radius-md`, 44 pt high, a 16 pt Lucide search icon and
+/// 16 pt text, in a band on the page ground above the list.
+struct SearchField: View {
+    var prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: Dateo.space2) {
+            IconView(.search, size: 16).foregroundStyle(Theme.fgSubtle)
+            TextField(prompt, text: $text)
+                .inputText()
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            if !text.isEmpty {
+                Button { text = "" } label: { IconButtonLabel(icon: .x) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.fgSubtle)
+                    .accessibilityLabel("Clear the search")
+                    .padding(.trailing, -Dateo.space3)
+            }
+        }
+        .inputStyle()
+        .padding(.horizontal, Dateo.space4)
+        .padding(.vertical, Dateo.space2)
+        .background(Theme.bgPage)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
+    }
+}

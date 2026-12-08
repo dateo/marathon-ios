@@ -41,9 +41,11 @@ struct RootView: View {
                         .tag(Tab.inbox)
                     NavigationStack { SessionsView().toolbar(.hidden, for: .tabBar) }
                         .tag(Tab.sessions)
-                    NavigationStack { MoreView().toolbar(.hidden, for: .tabBar) }
+                    NavigationStack { MorePageView(page: model.morePage).toolbar(.hidden, for: .tabBar) }
+                        .id(model.morePage)
                         .tag(Tab.more)
                 }
+                .sheet(isPresented: $model.showMore) { MoreSheet() }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if model.fullScreenTasks == 0, !keyboard { BottomNav() }
                 }
@@ -87,8 +89,10 @@ struct BottomNav: View {
     }
 
     private func item(_ title: String, _ icon: Lucide, _ tab: Tab, count: Int = 0) -> some View {
+        // More opens the sheet and keeps the tab; it is active while a page under More shows.
         let active = model.tab == tab
         return Button {
+            if tab == .more { model.showMore = true; Haptics.selection(); return }
             if model.tab == tab, tab == .inbox { model.inboxPath = [] }
             model.tab = tab
             Haptics.selection()
@@ -132,55 +136,80 @@ extension View {
     }
 }
 
-/// More: the full map of marathon in the sidebar's order (the bottom navigation's
-/// destinations included), then the colour scheme, the user and Sign out. On
-/// `nav-bg`, like the sidebar, with `row-h-touch` rows.
-struct MoreView: View {
+/// The page under More that was chosen last, as the root of the `more` tab.
+struct MorePageView: View {
+    var page: MorePage
+    var body: some View {
+        Group {
+            switch page {
+            case .usage: UsageView()
+            case .containers: ContainersView()
+            case .mcp: MCPView()
+            case .teams: TeamsView()
+            case .artifacts: ArtifactsView()
+            case .channels: ChannelsView()
+            case .settings: SettingsView()
+            }
+        }
+        .brandToolbar()
+    }
+}
+
+/// More (Mobile 3.2): the full map of marathon as a bottom sheet to 90 % on
+/// `nav-bg`, in the sidebar's order (the bottom navigation's destinations
+/// included), groups collapsible, then the colour scheme, the user and Sign out.
+/// Choosing an entry closes the sheet.
+struct MoreSheet: View {
     @Environment(AppModel.self) private var model
     @State private var confirmSignOut = false
+    @State private var pagesOpen = true
+    @State private var youOpen = true
 
     var body: some View {
         @Bindable var model = model
         List {
             Section {
-                tabRow("Agents", .bot, .agents)
-                link("Sessions", .messagesSquare) { SessionsView() }
-                tabRow("Inbox", .inbox, .inbox, count: model.attentionCount)
-                link("Usage", .chartColumn) { UsageView() }
-                link("Containers", .container) { ContainersView() }
-                link("MCP servers", .plug) { MCPView() }
-                link("Teams", .users) { TeamsView() }
-                link("Artifacts", .library) { ArtifactsView() }
-                link("Channels", .radioTower) { ChannelsView() }
-                link("Settings", .settings) { SettingsView() }
-            } header: { group("Pages") }
+                if pagesOpen {
+                    tabRow("Agents", .bot, .agents)
+                    tabRow("Sessions", .messagesSquare, .sessions)
+                    tabRow("Inbox", .inbox, .inbox, count: model.attentionCount)
+                    ForEach(MorePage.allCases) { p in
+                        Button { open(p) } label: {
+                            rowLabel(p.title, p.icon, chevron: true, current: model.tab == .more && model.morePage == p)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            } header: { group("Pages", open: $pagesOpen) }
             .listRowBackground(Theme.navBg)
             .listRowInsets(rowInsets)
             .listRowSeparatorTint(Theme.navHover)
 
             Section {
-                Picker(selection: $model.scheme) {
-                    ForEach(SchemeChoice.allCases) { Text($0.title).tag($0) }
-                } label: {
-                    rowLabel("Colour scheme", .sun)
-                }
-                .pickerStyle(.menu)
-                .tint(Theme.navFg)
-                .frame(minHeight: Theme.rowHTouch)
-                HStack(spacing: Dateo.space3) {
-                    IconView(.circleUser, size: 20).foregroundStyle(Theme.navFg)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(userLine).dateoText(.label).foregroundStyle(Theme.navFgActive)
-                        if let stack = model.config?.baseURL.host {
-                            Text(stack).dateoText(.caption).foregroundStyle(Theme.navSection)
+                if youOpen {
+                    Picker(selection: $model.scheme) {
+                        ForEach(SchemeChoice.allCases) { Text($0.title).tag($0) }
+                    } label: {
+                        rowLabel("Colour scheme", .sun)
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Theme.navFg)
+                    .frame(minHeight: Theme.rowHTouch)
+                    HStack(spacing: Dateo.space3) {
+                        IconView(.circleUser, size: 20).foregroundStyle(Theme.navFg)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(userLine).dateoText(.label).foregroundStyle(Theme.navFgActive)
+                            if let stack = model.config?.baseURL.host {
+                                Text(stack).dateoText(.caption).foregroundStyle(Theme.navSection)
+                            }
                         }
                     }
-                }
-                .frame(minHeight: Theme.rowHTouch)
-                .accessibilityElement(children: .combine)
-                Button { confirmSignOut = true } label: { rowLabel("Sign out", .logOut) }
                     .frame(minHeight: Theme.rowHTouch)
-            } header: { group("You") }
+                    .accessibilityElement(children: .combine)
+                    Button { confirmSignOut = true } label: { rowLabel("Sign out", .logOut) }
+                        .buttonStyle(.plain)
+                }
+            } header: { group("You", open: $youOpen) }
             .listRowBackground(Theme.navBg)
             .listRowInsets(rowInsets)
             .listRowSeparatorTint(Theme.navHover)
@@ -189,14 +218,18 @@ struct MoreView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.navBg)
         .environment(\.defaultMinListRowHeight, Theme.rowHTouch)
+        .dateoText(.body)
+        .tint(Theme.brand)
         .confirmationDialog("Sign out of this stack?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+            Button("Sign out", role: .destructive) { model.showMore = false; Task { await model.signOut() } }
         } message: {
             Text("This phone stops getting alerts from the stack until you sign in again.")
         }
-        .navigationTitle("More")
-        .brandToolbar()
-        .dateoScreen()
+        .padding(.top, Dateo.space4)
+        .presentationDetents([.fraction(0.9)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.navBg)
+        .accessibilityLabel("More")
     }
 
     private var rowInsets: EdgeInsets { EdgeInsets(top: 0, leading: Dateo.space4, bottom: 0, trailing: Dateo.space4) }
@@ -208,13 +241,35 @@ struct MoreView: View {
         return "Signed in with the inbox token"
     }
 
-    private func group(_ title: String) -> some View {
-        Text(title).dateoText(.label).foregroundStyle(Theme.navSection).dateoHeader(ground: Theme.navBg)
+    private func open(_ p: MorePage) {
+        model.morePage = p
+        model.tab = .more
+        model.showMore = false
     }
 
-    private func rowLabel(_ title: String, _ icon: Lucide, count: Int = 0, chevron: Bool = false) -> some View {
+    /// A collapsible group heading.
+    private func group(_ title: String, open: Binding<Bool>) -> some View {
+        Button { open.wrappedValue.toggle() } label: {
+            HStack(spacing: Dateo.space2) {
+                Text(title).dateoText(.label)
+                Spacer(minLength: 0)
+                IconView(open.wrappedValue ? .chevronUp : .chevronDown, size: 16)
+            }
+            .foregroundStyle(Theme.navSection)
+            .frame(minHeight: Theme.targetTouch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(open.wrappedValue ? "Expanded" : "Collapsed")
+        .padding(.top, -Dateo.space4)
+        .padding(.bottom, -Dateo.space2)
+        .dateoHeader(ground: Theme.navBg)
+    }
+
+    private func rowLabel(_ title: String, _ icon: Lucide, count: Int = 0, chevron: Bool = false, current: Bool = false) -> some View {
         HStack(spacing: Dateo.space3) {
-            IconView(icon, size: 20).foregroundStyle(Theme.navFg)
+            IconView(icon, size: 20).foregroundStyle(current ? Theme.navFgActive : Theme.navFg)
             Text(title).dateoText(.label).foregroundStyle(Theme.navFgActive)
             Spacer(minLength: 0)
             if let c = Format.count(count) {
@@ -228,19 +283,23 @@ struct MoreView: View {
         }
         .frame(minHeight: Theme.rowHTouch)
         .contentShape(Rectangle())
+        // The current page: `nav-hover` ground with the `brand` marker, as in the sidebar.
+        .background(alignment: .leading) {
+            if current {
+                ZStack(alignment: .leading) {
+                    Theme.navHover.padding(.horizontal, -Dateo.space4)
+                    Rectangle().fill(Theme.brand).frame(width: Dateo.markerW).padding(.leading, -Dateo.space4)
+                }
+            }
+        }
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 
     /// A destination that is also in the bottom navigation: it switches to that tab.
     private func tabRow(_ title: String, _ icon: Lucide, _ tab: Tab, count: Int = 0) -> some View {
-        Button { model.tab = tab } label: { rowLabel(title, icon, count: count, chevron: true) }
-            .buttonStyle(.plain)
-    }
-
-    private func link<D: View>(_ title: String, _ icon: Lucide, @ViewBuilder _ destination: () -> D) -> some View {
-        // The system disclosure is hidden so every page row has the same Lucide chevron.
-        ZStack {
-            NavigationLink { destination() } label: { EmptyView() }.opacity(0)
-            rowLabel(title, icon, chevron: true)
+        Button { model.tab = tab; model.showMore = false } label: {
+            rowLabel(title, icon, count: count, chevron: true, current: model.tab == tab)
         }
+        .buttonStyle(.plain)
     }
 }

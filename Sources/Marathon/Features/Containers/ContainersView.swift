@@ -25,15 +25,15 @@ struct ContainersView: View {
             if data != nil, !connected {
                 Banner(tone: .warning, title: "The stack's host service is not running.",
                        message: "Run stackctl serve on the stack's host (or open stackctl) to see and change the containers.")
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let error {
-                Banner.error(errorTitle, error) { await load() }.listRowBackground(Color.clear)
+                Banner.error(errorTitle, error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             Section {
                 LocalModelCard()
             }
-            .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets())
             if let r = report {
                 Section {

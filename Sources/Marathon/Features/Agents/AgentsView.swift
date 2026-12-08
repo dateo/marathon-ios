@@ -22,11 +22,11 @@ struct AgentsView: View {
         List {
             if let error, !agents.isEmpty {
                 Banner.error("The agents could not be updated.", error) { await load() }
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if !agents.isEmpty {
                 Text(summary).dateoText(.caption).foregroundStyle(Theme.fgMuted)
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(agents) { agent in
                 Section {

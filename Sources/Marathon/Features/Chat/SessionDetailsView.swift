@@ -18,7 +18,7 @@ struct SessionDetailsView: View {
             if partial {
                 Text("From the messages loaded; earlier ones are not counted.")
                     .dateoText(.caption).foregroundStyle(Theme.fgMuted)
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             section("Issues and merge requests", .gitPullRequest, media.work.count, empty: "No issues or merge requests worked on.") {
                 ForEach(media.work) { w in workRow(w) }

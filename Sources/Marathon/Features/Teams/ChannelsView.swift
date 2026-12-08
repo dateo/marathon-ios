@@ -15,9 +15,9 @@ struct ChannelsView: View {
                 Text("How phei reaches you. \(channels.count == 1 ? "1 channel" : "\(channels.count) channels") running; question mode \(questionMode.isEmpty ? "?" : questionMode).")
                     .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
-            .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
             if let error {
-                Banner(tone: .danger, title: "phei did not answer.", message: error).listRowBackground(Color.clear)
+                Banner(tone: .danger, title: "phei did not answer.", message: error).listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             Section {
                 if loading && channels.isEmpty {

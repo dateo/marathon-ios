@@ -63,9 +63,9 @@ struct TeamsView: View {
                 Text("Agents that work together through phei: they see each other, hand tasks on, and ask the leader first.")
                     .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
-            .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
             if let error {
-                Banner.error("Teams could not be loaded.", error) { await load() }.listRowBackground(Color.clear)
+                Banner.error("Teams could not be loaded.", error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(teams) { t in
                 TeamCard(view: t, agents: agents,
@@ -361,7 +361,7 @@ private struct TeamForm: View {
                     .dateoRow()
                 }
                 if let error {
-                    Section { Banner(tone: .danger, title: "The team was not saved.", message: error) }.listRowBackground(Color.clear)
+                    Section { Banner(tone: .danger, title: "The team was not saved.", message: error) }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             }
             .scrollContentBackground(.hidden)

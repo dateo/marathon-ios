@@ -70,12 +70,12 @@ struct ArtifactsView: View {
         }
         List {
             if let error {
-                Banner.error("The library could not be loaded.", error) { await load() }.listRowBackground(Color.clear)
+                Banner.error("The library could not be loaded.", error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let started {
                 Banner(tone: .info, title: "Reading the artifacts of \(model.agentName(started)).",
                        message: "A session in the agent lists its account's artifacts and reads each once; they appear here as it goes.")
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if !shown.isEmpty {
                 Section {
@@ -117,7 +117,7 @@ struct ArtifactsView: View {
             }
         }
         .dateoList()
-        .searchable(text: $search, prompt: "Title, account or agent…")
+        .safeAreaInset(edge: .top, spacing: 0) { SearchField(prompt: "Title, account or agent…", text: $search) }
         .overlay {
             if data == nil, let error {
                 EmptyState(errorTitle: "The library could not be loaded", error: error) { await load() }

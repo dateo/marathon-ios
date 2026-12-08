@@ -56,7 +56,6 @@ struct UsageView: View {
             }
         }
         .navigationTitle("Usage")
-        .brandToolbar()
         .refreshable { await load() }
         .polling(every: 60) { await load() }
         .dateoScreen()
