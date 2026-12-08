@@ -17,6 +17,7 @@ struct SessionsView: View {
     @State private var loaded = false
     @State private var job: HostJob?
     @State private var confirmDelete: StoredSession?
+    @State private var chat: ChatTarget?
 
     private var agents: [String] { Array(Set(sessions.map(\.agent))).sorted() }
 
@@ -31,27 +32,31 @@ struct SessionsView: View {
     var body: some View {
         List {
             if !workerConnected {
-                Banner(tone: .warning, title: "No host worker is connected.",
-                       message: "Resume and delete need stackctl serve (or stackctl) running on the host.")
+                Banner(tone: .warning, title: "Resume and delete are not available.",
+                       message: "They need the stack's host service. Run stackctl serve on the stack's host.")
                     .listRowBackground(Color.clear)
             }
-            if let error {
-                Banner(tone: .danger, title: "Sessions could not be loaded.", message: error).listRowBackground(Color.clear)
+            if let error, !sessions.isEmpty {
+                Banner.error("The sessions could not be updated.", error) { await load() }.listRowBackground(Color.clear)
             }
             ForEach(errors.sorted(by: { $0.key < $1.key }), id: \.key) { agent, msg in
-                Banner(tone: .warning, title: "\(agent) did not report its sessions.", message: msg).listRowBackground(Color.clear)
+                Banner(tone: .warning, title: "\(model.agentName(agent)) did not report its sessions.",
+                       message: Problem.plain(msg) + " Its sessions show again when it reports.").listRowBackground(Color.clear)
             }
             if let job { JobStatusRow(job: job).dateoRow() }
             Section {
                 ForEach(shown, id: \.key) { s in
-                    NavigationLink {
-                        ChatView(agent: s.agent, session: s.id, title: s.label)
-                    } label: {
-                        StoredSessionRow(session: s, state: state(of: s), step: activity["\(s.agent)/\(s.id)"]?.currentStep)
+                    HStack(alignment: .top, spacing: 0) {
+                        Button { chat = ChatTarget(agent: s.agent, session: s.id, title: s.label) } label: {
+                            StoredSessionRow(session: s, state: state(of: s), step: activity["\(s.agent)/\(s.id)"]?.currentStep)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(s.id.isEmpty)
+                        RowMenu(label: "Actions for \(s.label)") { actions(s) }
                     }
-                    .disabled(s.id.isEmpty)
                     .swipeActions(edge: .leading) {
-                        if !s.id.isEmpty, canRename.contains(s.agent) {
+                        if canRenameSession(s) {
                             Button { renaming = RenameTarget(agent: s.agent, session: s.id, current: s.title ?? "") } label: {
                                 Label("Rename", lucide: .pencil)
                             }
@@ -60,16 +65,17 @@ struct SessionsView: View {
                     }
                     .swipeActions {
                         // A running session can be deleted once its turn has finished:
-                        // the host worker ends it first. Resume needs an ended one.
-                        if !s.id.isEmpty, workerConnected, !working(s) {
-                            Button(role: .destructive) { confirmDelete = s } label: { Label("Delete", lucide: .trash2) }
+                        // the host service ends it first. Resume needs an ended one.
+                        if canDelete(s) {
+                            Button { confirmDelete = s } label: { Label("Delete", lucide: .trash2) }
                                 .tint(Theme.danger)
                         }
-                        if s.live == nil, !s.id.isEmpty, workerConnected {
+                        if canResume(s) {
                             Button { Task { await run("session_resume", s) } } label: { Label("Resume", lucide: .play) }
                                 .tint(Theme.brand)
                         }
                     }
+                    .contextMenu { actions(s) }
                 }
             }
             .dateoRow()
@@ -82,15 +88,19 @@ struct SessionsView: View {
                     Toggle("Running only", isOn: $runningOnly)
                     Picker("Agent", selection: $agentFilter) {
                         Text("All agents").tag("")
-                        ForEach(agents, id: \.self) { Text($0).tag($0) }
+                        ForEach(agents, id: \.self) { Text(model.agentName($0)).tag($0) }
                     }
-                } label: { IconView(.funnel, size: 20) }
+                } label: { IconButtonLabel(icon: .funnel) }
                 .accessibilityLabel("Filter")
             }
         }
+        .navigationDestination(item: $chat) { c in ChatView(agent: c.agent, session: c.session, title: c.title) }
         .overlay {
-            if !loaded { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) }
-            else if shown.isEmpty, error == nil {
+            if sessions.isEmpty, let error {
+                EmptyState(errorTitle: "The sessions could not be loaded", error: error) { await load() }
+            } else if !loaded {
+                LoadingSkeleton()
+            } else if shown.isEmpty {
                 if sessions.isEmpty {
                     EmptyState(icon: .messagesSquare, title: "No sessions", message: "Sessions appear once an agent has run one.")
                 } else {
@@ -101,12 +111,13 @@ struct SessionsView: View {
                 }
             }
         }
-        .confirmationDialog("Delete this session?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+        .confirmationDialog(confirmDelete.map { "Delete session \u{201C}\($0.label)\u{201D}?" } ?? "",
+                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                             titleVisibility: .visible, presenting: confirmDelete) { s in
-            Button("Delete the session", role: .destructive) { Task { await run("session_delete", s) } }
+            Button("Delete session", role: .destructive) { Task { await run("session_delete", s) } }
         } message: { s in
-            Text((s.live != nil ? "The session is still running: it is ended and its tmux pane closed. " : "")
-                 + "“\(s.label)” and its transcript are removed from \(s.agent). This cannot be undone.")
+            Text((s.live != nil ? "The session is still running: it ends and its terminal window closes. " : "")
+                 + "The session and its transcript are removed from \(model.agentName(s.agent)). This cannot be undone.")
         }
         .renameSession($renaming) { Task { await load() } }
         .navigationTitle("Sessions")
@@ -116,7 +127,24 @@ struct SessionsView: View {
         .dateoScreen()
     }
 
-    /// Running and working on a turn: the broker refuses to delete it.
+    private func canRenameSession(_ s: StoredSession) -> Bool { !s.id.isEmpty && canRename.contains(s.agent) }
+    private func canDelete(_ s: StoredSession) -> Bool { !s.id.isEmpty && workerConnected && !working(s) }
+    private func canResume(_ s: StoredSession) -> Bool { s.live == nil && !s.id.isEmpty && workerConnected }
+
+    /// The row's actions: in its ⋯ menu, on long-press, and as swipe shortcuts.
+    @ViewBuilder private func actions(_ s: StoredSession) -> some View {
+        if canRenameSession(s) {
+            Button { renaming = RenameTarget(agent: s.agent, session: s.id, current: s.title ?? "") } label: { Label("Rename", lucide: .pencil) }
+        }
+        if canResume(s) {
+            Button { Task { await run("session_resume", s) } } label: { Label("Resume", lucide: .play) }
+        }
+        if canDelete(s) {
+            Button(role: .destructive) { confirmDelete = s } label: { Label("Delete", lucide: .trash2) }
+        }
+    }
+
+    /// Running and working on a turn: the stack refuses to delete it.
     private func working(_ s: StoredSession) -> Bool {
         guard let live = s.live else { return false }
         return (activity["\(s.agent)/\(s.id)"]?.status ?? live.status) == "busy"
@@ -184,27 +212,27 @@ struct StoredSessionRow: View {
     var step: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
-            HStack(spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space1) {
+            HStack(spacing: Dateo.space2) {
                 AgentChip(agent: session.agent)
                 StatusBadge(word: state.word, tone: state.tone, icon: state.icon, spinning: state.word == "Working")
                 Spacer(minLength: 0)
-                Text(Format.relative(seconds: session.lastActivity)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text(Format.relative(seconds: session.lastActivity)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
-            Text(session.label).font(.tableMedium).foregroundStyle(Theme.fg).lineLimit(2)
-            if let step { Text("Now: \(step)").font(.captionText).foregroundStyle(Theme.brand).lineLimit(2) }
-            HStack(spacing: Theme.space(2)) {
-                Text(Format.folder(session.cwd ?? "")).font(.dataSmall)
+            Text(session.label).dateoText(.label).foregroundStyle(Theme.fg).lineLimit(2)
+            if let step { Text("Now: \(step)").dateoText(.caption, weight: 500).foregroundStyle(Theme.fg).lineLimit(2) }
+            HStack(spacing: Dateo.space2) {
+                Text(Format.folder(session.cwd ?? "")).dateoText(.data)
                 if let b = session.gitBranch, !b.isEmpty {
-                    HStack(spacing: 2) { IconView(.gitBranch, size: 12); Text(b).font(.dataSmall) }
+                    HStack(spacing: Dateo.space1) { IconView(.gitBranch, size: 14); Text(b).dateoText(.data) }
                 }
             }
             .foregroundStyle(Theme.fgSubtle).lineLimit(1)
             if let u = session.usage {
                 Text("\(Format.tokens(Double((u.input ?? 0) + (u.cacheWrite ?? 0)))) in · \(Format.tokens(Double(u.output ?? 0))) out · \(Format.tokens(Double(u.cacheRead ?? 0))) cached")
-                    .font(.captionText).foregroundStyle(Theme.fgSubtle).monospacedDigit()
+                    .dateoText(.caption).foregroundStyle(Theme.fgSubtle).monospacedDigit()
             }
         }
-        .padding(.vertical, Theme.space(1))
+        .padding(.vertical, Dateo.space1)
     }
 }

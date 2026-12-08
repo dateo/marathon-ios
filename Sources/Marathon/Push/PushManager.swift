@@ -97,12 +97,12 @@ final class PushManager {
             try await client.post("/api/push/register", body)
             state = .registered
         } catch {
-            state = .failed("The broker did not take the device: \(error.localizedDescription)")
+            state = .failed("The stack did not register this phone: \(error.localizedDescription) Try Register this phone again.")
         }
     }
 
     func didFail(_ error: Error) {
-        state = .failed("APNs registration failed: \(error.localizedDescription)")
+        state = .failed("Apple did not register this phone for notifications: \(error.localizedDescription) Try Register this phone again.")
     }
 
     func unregister() async {
@@ -117,9 +117,9 @@ final class PushManager {
         if let t = deviceToken { body = ["token": .string(t)] }
         let r = try await client.post("/api/push/test", body)
         let results = r["results"]?.array ?? []
-        if results.isEmpty { return "No device is registered with the broker." }
+        if results.isEmpty { return "No phone is registered with the stack. Register this phone again, then send the test." }
         return results.map { res in
-            res["ok"]?.bool == true ? "Sent." : "Failed: \(res["reason"]?.string ?? "status \(res["status"]?.string ?? "?")")"
+            res["ok"]?.bool == true ? "Sent." : "Not sent: \(res["reason"]?.string ?? "the stack gave status \(res["status"]?.string ?? "unknown")")."
         }.joined(separator: "\n")
     }
 

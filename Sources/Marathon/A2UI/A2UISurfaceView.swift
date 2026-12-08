@@ -11,10 +11,10 @@ struct A2UISurfaceView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.space(4)) {
+            VStack(alignment: .leading, spacing: Dateo.space4) {
                 node(surface.rootId)
             }
-            .padding(Theme.space(4))
+            .padding(Dateo.space4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -26,7 +26,7 @@ struct A2UISurfaceView: View {
     @ViewBuilder private var actionBar: some View {
         let buttons = surface.actionButtons
         if !buttons.isEmpty {
-            VStack(spacing: Theme.space(2)) {
+            VStack(spacing: Dateo.space2) {
                 if let error { Banner(tone: .danger, title: "Not sent.", message: error) }
                 ForEach(buttons) { b in
                     Button {
@@ -38,8 +38,8 @@ struct A2UISurfaceView: View {
                     .disabled(busy != nil)
                 }
             }
-            .padding(.horizontal, Theme.space(4))
-            .padding(.vertical, Theme.space(3))
+            .padding(.horizontal, Dateo.space4)
+            .padding(.vertical, Dateo.space3)
             .background(Theme.bgSurface)
             .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
         }
@@ -77,15 +77,15 @@ struct A2UISurfaceView: View {
         case "Card", "Column":
             if let child = c["child"]?.string { return node(child) }
             let kids = (c["children"]?.array ?? []).compactMap(\.string)
-            return AnyView(VStack(alignment: .leading, spacing: Theme.space(4)) { ForEach(kids, id: \.self) { node($0) } })
+            return AnyView(VStack(alignment: .leading, spacing: Dateo.space4) { ForEach(kids, id: \.self) { node($0) } })
         case "Row":
             if surface.isButtonRow(c) { return AnyView(EmptyView()) } // in the action bar
             let kids = (c["children"]?.array ?? []).compactMap(\.string)
-            return AnyView(FlowLayout(spacing: Theme.space(2)) { ForEach(kids, id: \.self) { node($0) } })
+            return AnyView(FlowLayout(spacing: Dateo.space2) { ForEach(kids, id: \.self) { node($0) } })
         case "Text":
             let s = c["text"]?.string ?? ""
             if c["variant"]?.string == "caption" {
-                return AnyView(Text(s).font(.captionText).foregroundStyle(Theme.fgSubtle).textSelection(.enabled))
+                return AnyView(Text(s).dateoText(.caption).foregroundStyle(Theme.fgSubtle).textSelection(.enabled))
             }
             return AnyView(MarkdownText(s))
         case "TextField":
@@ -114,19 +114,19 @@ private struct A2UITextField: View {
         let variant = component["variant"]?.string
         let path = A2UISurface.boundPath(component["value"]) ?? "/" + (component["id"]?.string ?? "field")
         let binding = Binding(get: { surface.text(at: path) }, set: { surface.setText($0, at: path) })
-        VStack(alignment: .leading, spacing: 6) {
-            if !label.isEmpty { Text(label).font(.labelText).foregroundStyle(Theme.fg) }
+        VStack(alignment: .leading, spacing: Dateo.space2) {
+            if !label.isEmpty { Text(label).dateoText(.label).foregroundStyle(Theme.fg) }
             Group {
                 if variant == "longText" {
                     TextField(placeholder, text: binding, axis: .vertical)
                         .lineLimit(3...12)
-                        .padding(.vertical, Theme.space(3))
+                        .padding(.vertical, Dateo.space3)
                 } else {
                     TextField(placeholder, text: binding)
                         .keyboardType(variant == "number" ? .decimalPad : .default)
                 }
             }
-            .font(.bodyText)
+            .inputText()
             .textInputAutocapitalization(.sentences)
             .inputStyle()
         }
@@ -160,14 +160,14 @@ private struct A2UIChoicePicker: View {
         let options = !filterable || needle.isEmpty ? all
             : all.filter { selected.contains($0.value) || $0.label.localizedCaseInsensitiveContains(needle) }
 
-        VStack(alignment: .leading, spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space2) {
             if !label.isEmpty { MarkdownText(label) }
-            if multi { Text("Select all that apply").font(.captionText).foregroundStyle(Theme.fgSubtle) }
+            if multi { Text("Select all that apply").dateoText(.caption).foregroundStyle(Theme.fgSubtle) }
             if filterable {
-                HStack(spacing: Theme.space(2)) {
+                HStack(spacing: Dateo.space2) {
                     IconView(.search, size: 16).foregroundStyle(Theme.fgSubtle)
-                    TextField(placeholder ?? "Filter \(all.count) choices", text: $filter)
-                        .font(.bodyText)
+                    TextField(placeholder ?? "Filter \(all.count) choices…", text: $filter)
+                        .inputText()
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(allowCustom && multi ? .done : .search)
@@ -176,25 +176,25 @@ private struct A2UIChoicePicker: View {
                 }
                 .inputStyle()
                 if fresh && multi {
-                    Button { add(path: path) } label: { Text("Add \u{201C}\(needle)\u{201D}").font(.labelText) }
+                    Button { add(path: path) } label: { Text("Add \u{201C}\(needle)\u{201D}").dateoText(.label) }
                         .buttonStyle(.bordered)
                 } else if fresh {
-                    Text("Not in the list: \u{201C}\(needle)\u{201D} is used.").font(.captionText).foregroundStyle(Theme.fgMuted)
+                    Text("Not in the list: \u{201C}\(needle)\u{201D} is used.").dateoText(.caption).foregroundStyle(Theme.fgMuted)
                 } else if options.isEmpty {
-                    Text("Nothing matches \u{201C}\(needle)\u{201D}.").font(.captionText).foregroundStyle(Theme.fgMuted)
+                    Text("Nothing matches \u{201C}\(needle)\u{201D}.").dateoText(.caption).foregroundStyle(Theme.fgMuted)
                 }
             }
             if chips {
-                FlowLayout(spacing: Theme.space(2)) {
+                FlowLayout(spacing: Dateo.space2) {
                     ForEach(options, id: \.self) { o in
                         let on = selected.contains(o.value)
                         Button { toggle(o.value, multi: multi, path: path) } label: {
-                            HStack(spacing: 6) {
-                                if on { IconView(.check, size: 14) }
-                                Text(o.label).font(.labelText)
+                            HStack(spacing: Dateo.space2) {
+                                if on { IconView(.check, size: 16) }
+                                Text(o.label).dateoText(.label)
                             }
-                            .padding(.horizontal, Theme.space(3))
-                            .frame(minHeight: Theme.targetTouch - 8)
+                            .padding(.horizontal, Dateo.space3)
+                            .frame(minHeight: Theme.targetTouch)
                             .background(on ? Theme.brandSoft : Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
                             .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(on ? Theme.brand : Theme.controlBorder, lineWidth: 1))
                             .foregroundStyle(on ? Theme.brand : Theme.fg)
@@ -208,13 +208,13 @@ private struct A2UIChoicePicker: View {
                     ForEach(Array(options.enumerated()), id: \.offset) { i, o in
                         let on = selected.contains(o.value)
                         Button { toggle(o.value, multi: multi, path: path) } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: Theme.space(3)) {
+                            HStack(alignment: .firstTextBaseline, spacing: Dateo.space3) {
                                 Mark(multi: multi, on: on).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-                                Text(o.label).font(.tableText).foregroundStyle(Theme.fg)
+                                Text(o.label).dateoText(.table).foregroundStyle(Theme.fg)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .padding(.vertical, Theme.space(3)).padding(.horizontal, Theme.space(3))
-                            .frame(minHeight: Theme.targetTouch)
+                            .padding(.vertical, Dateo.space3).padding(.horizontal, Dateo.space3)
+                            .frame(minHeight: Theme.rowHTouch)
                             .background(on ? Theme.bgSelected : Color.clear)
                             .contentShape(Rectangle())
                         }
@@ -294,10 +294,10 @@ private struct Mark: View {
                 RoundedRectangle(cornerRadius: Theme.radiusSm)
                     .fill(on ? Theme.brand : Theme.bgSurface)
                     .overlay(RoundedRectangle(cornerRadius: Theme.radiusSm).stroke(on ? Theme.brand : Theme.controlBorder, lineWidth: 1.5))
-                if on { IconView(.check, size: 14).foregroundStyle(Theme.brandInk) }
+                if on { IconView(.check, size: 16).foregroundStyle(Theme.brandInk) }
             } else {
                 Circle().stroke(on ? Theme.brand : Theme.controlBorder, lineWidth: 1.5)
-                if on { Circle().fill(Theme.brand).padding(5) }
+                if on { Circle().fill(Theme.brand).padding(Dateo.space1) }
             }
         }
         .frame(width: 20, height: 20)

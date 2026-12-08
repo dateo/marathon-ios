@@ -18,28 +18,28 @@ struct AgentLookView: View {
             Form {
                 Section {
                     TextField(look?.from == "env" ? (look?.name ?? agent) : agent, text: $name)
-                        .font(.bodyText)
+                        .inputText()
                         .textInputAutocapitalization(.words)
                         .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
                 } header: { SectionHeader("Name") } footer: {
                     Text(look?.from == "env" ? "Empty: \(look?.name ?? agent) (AGENT_N_LABEL in .env)." : "Empty: \(agent).")
-                        .font(.captionText)
+                        .dateoText(.caption)
                 }
                 .dateoRow()
                 Section {
                     choice("", "Colour") {
-                        RoundedRectangle(cornerRadius: 3).fill(Theme.agentColor(agent)).frame(width: 16, height: 16)
+                        RoundedRectangle(cornerRadius: Theme.radiusSm).fill(Theme.agentColor(agent)).frame(width: 16, height: 16)
                     }
                     ForEach(AgentBrandIcon.allCases, id: \.self) { b in
-                        choice(b.rawValue, b.title) { AgentBrandIconView(icon: b, size: 22) }
+                        choice(b.rawValue, b.title) { AgentBrandIconView(icon: b, size: 20) }
                     }
                 } header: { SectionHeader("Icon") } footer: {
                     Text("Logos from Simple Icons; they belong to their brands and only say what the agent runs on.")
-                        .font(.captionText)
+                        .dateoText(.caption)
                 }
                 .dateoRow()
                 if let error {
-                    Banner(tone: .danger, title: "Not saved.", message: error)
+                    Banner(tone: .danger, title: "Not saved.", message: Problem.sentence(error))
                         .listRowBackground(Color.clear)
                 }
             }
@@ -65,9 +65,9 @@ struct AgentLookView: View {
 
     private func choice<M: View>(_ value: String, _ title: String, @ViewBuilder mark: () -> M) -> some View {
         Button { icon = value; Haptics.selection() } label: {
-            HStack(spacing: Theme.space(3)) {
+            HStack(spacing: Dateo.space3) {
                 mark().frame(width: 24, height: 24)
-                Text(title).font(.bodyText).foregroundStyle(Theme.fg)
+                Text(title).dateoText(.body).foregroundStyle(Theme.fg)
                 Spacer()
                 if icon == value { IconView(.check, size: 16).foregroundStyle(Theme.brand) }
             }

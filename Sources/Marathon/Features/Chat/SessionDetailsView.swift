@@ -17,7 +17,7 @@ struct SessionDetailsView: View {
         List {
             if partial {
                 Text("From the messages loaded; earlier ones are not counted.")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
                     .listRowBackground(Color.clear)
             }
             section("Issues and merge requests", .gitPullRequest, media.work.count, empty: "No issues or merge requests worked on.") {
@@ -26,38 +26,38 @@ struct SessionDetailsView: View {
             section("Files", .folder, media.files.count, empty: "No files read or changed yet.") {
                 ForEach(media.files) { f in
                     NavigationLink { FileViewer(agent: agent, path: f.path) } label: {
-                        HStack(spacing: Theme.space(2)) {
+                        HStack(spacing: Dateo.space2) {
                             IconView(.fileText, size: 16).foregroundStyle(Theme.fgSubtle)
-                            Text(shown(f.path)).font(.dataSmall).foregroundStyle(Theme.fg).lineLimit(2).truncationMode(.middle)
+                            Text(shown(f.path)).dateoText(.data).foregroundStyle(Theme.fg).lineLimit(2).truncationMode(.middle)
                             Spacer(minLength: 0)
                             ForEach(f.ops, id: \.self) { op in StatusBadge(word: op, tone: op == "read" ? .neutral : .info) }
                         }
-                        .frame(minHeight: Theme.targetTouch - 8)
+                        .frame(minHeight: Theme.rowHTouch)
                     }
                     .accessibilityLabel("\(f.path), \(f.ops.joined(separator: ", "))")
                 }
             }
             section("Skills", .sparkles, media.skills.count, empty: "No skills used.") {
                 ForEach(media.skills) { k in
-                    HStack(spacing: Theme.space(2)) {
-                        Text(k.name).font(.tableText).lineLimit(1)
+                    HStack(spacing: Dateo.space2) {
+                        Text(k.name).dateoText(.table).lineLimit(1)
                         Spacer(minLength: 0)
                         if k.by.contains("you") { StatusBadge(word: "by you", tone: .info) }
-                        Text("\(k.uses)×").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                        Text("\(k.uses)×").dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                     }
                 }
             }
             section("MCP servers", .plug, media.mcps.count, empty: "No MCP servers called.") {
                 ForEach(media.mcps) { m in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: Theme.space(2)) {
-                            Text(m.server).font(.tableMedium).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: Dateo.space2) {
+                            Text(m.server).dateoText(.label).lineLimit(1)
                             Spacer(minLength: 0)
                             if m.errors > 0 { StatusBadge(word: "\(m.errors) failed", tone: .danger) }
-                            Text(m.calls == 1 ? "1 call" : "\(m.calls) calls").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                            Text(m.calls == 1 ? "1 call" : "\(m.calls) calls").dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                         }
                         Text(m.tools.map { $0.calls > 1 ? "\($0.name) \($0.calls)×" : $0.name }.joined(separator: " · "))
-                            .font(.captionText).foregroundStyle(Theme.fgMuted)
+                            .dateoText(.caption).foregroundStyle(Theme.fgMuted)
                     }
                 }
             }
@@ -68,9 +68,9 @@ struct SessionDetailsView: View {
                 ForEach(Array(media.pages.enumerated()), id: \.offset) { _, p in
                     let label = (p.title.isEmpty ? "" : p.title + " · ") + p.url
                     if Self.isPublic(p.url), let url = URL(string: p.url) {
-                        Link(destination: url) { Text(label).font(.dataSmall).lineLimit(2) }
+                        Link(destination: url) { Text(label).dateoText(.data).lineLimit(2) }
                     } else {
-                        Text(label).font(.dataSmall).foregroundStyle(Theme.fgMuted).lineLimit(2)
+                        Text(label).dateoText(.data).foregroundStyle(Theme.fgMuted).lineLimit(2)
                     }
                 }
             }
@@ -85,16 +85,16 @@ struct SessionDetailsView: View {
     private func section<C: View>(_ title: String, _ icon: Lucide, _ n: Int, empty: String, @ViewBuilder _ content: () -> C) -> some View {
         Section {
             if n == 0 {
-                Text(empty).font(.captionText).foregroundStyle(Theme.fgMuted)
+                Text(empty).dateoText(.caption).foregroundStyle(Theme.fgMuted)
             } else {
                 content()
             }
         } header: {
-            HStack(spacing: Theme.space(2)) {
-                IconView(icon, size: 14)
+            HStack(spacing: Dateo.space2) {
+                IconView(icon, size: 16)
                 SectionHeader(title)
                 Spacer()
-                Text("\(n)").font(.captionText)
+                Text("\(n)").dateoText(.caption)
             }
             .foregroundStyle(Theme.fgMuted)
         }
@@ -103,12 +103,12 @@ struct SessionDetailsView: View {
 
     @ViewBuilder private func workRow(_ w: WorkItem) -> some View {
         let badges = w.actions.filter { $0 != "viewed" && $0 != "linked" }
-        let row = HStack(spacing: Theme.space(2)) {
+        let row = HStack(spacing: Dateo.space2) {
             IconView(w.kind == "pr" || w.kind == "mr" ? (w.actions.contains("merged") ? .gitBranch : .gitPullRequest) : .circleDot, size: 16)
                 .foregroundStyle(Theme.fgSubtle)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(w.reference).font(.tableMedium).foregroundStyle(w.link != nil ? Theme.brand : Theme.fg).lineLimit(1)
-                if let t = w.title, !t.isEmpty { Text(t).font(.captionText).foregroundStyle(Theme.fgMuted).lineLimit(2) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(w.reference).dateoText(.label).foregroundStyle(w.link != nil ? Theme.brand : Theme.fg).lineLimit(1)
+                if let t = w.title, !t.isEmpty { Text(t).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2) }
             }
             Spacer(minLength: 0)
             ForEach(badges, id: \.self) { a in

@@ -13,7 +13,7 @@ struct ChannelsView: View {
         List {
             Section {
                 Text("How phei reaches you. \(channels.count == 1 ? "1 channel" : "\(channels.count) channels") running; question mode \(questionMode.isEmpty ? "?" : questionMode).")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
             .listRowBackground(Color.clear)
             if let error {
@@ -21,28 +21,28 @@ struct ChannelsView: View {
             }
             Section {
                 if loading && channels.isEmpty {
-                    Text("Asking phei…").font(.tableText).foregroundStyle(Theme.fgMuted)
+                    Text("Asking phei…").dateoText(.table).foregroundStyle(Theme.fgMuted)
                 }
                 ForEach(Array(channels.enumerated()), id: \.offset) { _, c in
                     let name = c["name"]?.string ?? "?"
-                    VStack(alignment: .leading, spacing: Theme.space(1)) {
-                        HStack(spacing: Theme.space(2)) {
-                            Text(name).font(.tableMedium).foregroundStyle(Theme.fg)
+                    VStack(alignment: .leading, spacing: Dateo.space1) {
+                        HStack(spacing: Dateo.space2) {
+                            Text(name).dateoText(.label).foregroundStyle(Theme.fg)
                             let reach = Self.reach(name)
                             StatusBadge(word: reach.word, tone: reach.tone)
                         }
                         let caps = Self.capabilities(c["capabilities"])
-                        if !caps.isEmpty { Text(caps).font(.captionText).foregroundStyle(Theme.fgMuted) }
+                        if !caps.isEmpty { Text(caps).dateoText(.caption).foregroundStyle(Theme.fgMuted) }
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, Dateo.space1)
                 }
             } header: { SectionHeader("Running now") }
             .dateoRow()
             Section {
                 Text("Edit phei/channels.yaml and phei/phei.env in the stack directory (both stay out of git), then apply on the host:")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
                 CodeBlock(code: "./scripts/phei-config.py && docker compose up -d --force-recreate phei", language: "shell")
-                Text("External clouds are never used for local agents.").font(.captionText).foregroundStyle(Theme.fgMuted)
+                Text("External clouds are never used for local agents.").dateoText(.caption).foregroundStyle(Theme.fgMuted)
             } header: { SectionHeader("Add a channel") }
             .dateoRow()
         }

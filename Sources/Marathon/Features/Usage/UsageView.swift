@@ -9,11 +9,14 @@ struct UsageView: View {
     @State private var data: UsageResponse?
     @State private var error: String?
     @State private var span = 7
+    /// The day tapped in the chart, for its readout.
+    @State private var selectedDay: String?
+    @State private var asTable = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.space(4)) {
-                if let error { Banner(tone: .danger, title: "Usage could not be loaded.", message: error) }
+            VStack(alignment: .leading, spacing: Dateo.space4) {
+                if let error, data != nil { Banner.error("Usage could not be updated.", error) { await load() } }
                 if let d = data {
                     Picker("Range", selection: $span) {
                         Text("Today").tag(1)
@@ -23,20 +26,35 @@ struct UsageView: View {
                     .pickerStyle(.segmented)
                     kpis(d)
                     Card {
-                        Text("Cost per day").font(.sectionTitle)
-                        chart(d).frame(height: 200)
+                        HStack {
+                            Text("Cost per day").panelTitle()
+                            Spacer(minLength: 0)
+                            Button(asTable ? "View as chart" : "View as table") { asTable.toggle() }
+                                .dateoText(.label)
+                                .frame(minHeight: Theme.targetTouch)
+                        }
+                        if asTable { costTable(d) } else {
+                            readout(d)
+                            chart(d).frame(height: 200)
+                        }
                         Text("Estimate at API list prices\(d.pricesAsOf.map { " as of \($0)" } ?? "").")
-                            .font(.captionText).foregroundStyle(Theme.fgSubtle)
+                            .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                     }
                     limits(d)
                     byModel(d)
                     topSessions(d)
                 }
             }
-            .padding(Theme.space(4))
+            .padding(Dateo.space4)
         }
         .background(Theme.bgPage)
-        .overlay { if data == nil, error == nil { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) } }
+        .overlay {
+            if data == nil, let error {
+                EmptyState(errorTitle: "Usage could not be loaded", error: error) { await load() }
+            } else if data == nil {
+                LoadingSkeleton()
+            }
+        }
         .navigationTitle("Usage")
         .brandToolbar()
         .refreshable { await load() }
@@ -58,7 +76,7 @@ struct UsageView: View {
         let input = r.map(\.input).reduce(0, +)
         let cached = r.map(\.cr).reduce(0, +)
         let busiest = (d.agents ?? []).compactMap { $0.limits?["five_hour"]?.utilization }.max()
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.space(3)), GridItem(.flexible())], spacing: Theme.space(3)) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: Dateo.space3), GridItem(.flexible())], spacing: Dateo.space3) {
             KpiTile(icon: .coins, label: "Cost at API prices", value: Format.cost(cost),
                     note: before > 0 ? delta(cost, before) : nil)
             KpiTile(icon: .arrowUp, label: "Output tokens", value: Format.tokens(r.map(\.out).reduce(0, +)))
@@ -76,35 +94,73 @@ struct UsageView: View {
 
     private struct Bar: Identifiable { var day: String; var agent: String; var cost: Double; var id: String { day + agent } }
 
-    private func chart(_ d: UsageResponse) -> some View {
+    private func bars(_ d: UsageResponse) -> [Bar] {
         let from = max(d.days.count - max(span, 7), 0)
         var sums: [String: Double] = [:]
         for r in d.daily ?? [] where r.d >= from && d.days.indices.contains(r.d) {
             sums[d.days[r.d] + "|" + r.agent, default: 0] += r.cost
         }
-        let bars = sums.map { k, v -> Bar in
+        return sums.map { k, v -> Bar in
             let p = k.split(separator: "|", maxSplits: 1).map(String.init)
             return Bar(day: String(p[0].suffix(5)), agent: p.count > 1 ? p[1] : "", cost: v)
         }.sorted { $0.day < $1.day }
+    }
+
+    /// The tapped day's figures (no hover on a phone): total and per agent.
+    @ViewBuilder private func readout(_ d: UsageResponse) -> some View {
+        let day = selectedDay ?? bars(d).last?.day
+        let on = bars(d).filter { $0.day == day }
+        Text(day.map { day in
+            let parts = on.map { "\(model.agentName($0.agent)) \(Format.cost($0.cost))" }.joined(separator: " · ")
+            return "\(day): \(Format.cost(on.map(\.cost).reduce(0, +)))" + (parts.isEmpty ? "" : " (\(parts))")
+        } ?? "No cost in this range")
+            .dateoText(.caption).foregroundStyle(Theme.fgMuted).monospacedDigit()
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    /// The chart's data as a table: one row per day, the agents' costs and the total.
+    @ViewBuilder private func costTable(_ d: UsageResponse) -> some View {
+        let all = bars(d)
+        let days = Array(Set(all.map(\.day))).sorted()
+        if days.isEmpty {
+            Text("No cost in this range").dateoText(.table).foregroundStyle(Theme.fgMuted)
+        }
+        ForEach(days, id: \.self) { day in
+            let on = all.filter { $0.day == day }
+            HStack(alignment: .firstTextBaseline, spacing: Dateo.space3) {
+                Text(day).dateoText(.data).foregroundStyle(Theme.fg)
+                Text(on.map { "\(model.agentName($0.agent)) \(Format.cost($0.cost))" }.joined(separator: " · "))
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
+                Spacer(minLength: 0)
+                Text(Format.cost(on.map(\.cost).reduce(0, +))).dateoText(.table).foregroundStyle(Theme.fg).monospacedDigit()
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func chart(_ d: UsageResponse) -> some View {
+        let bars = bars(d)
         let agents = Array(Set(bars.map(\.agent))).sorted()
         return Chart(bars) { b in
             BarMark(x: .value("Day", b.day), y: .value("Cost", b.cost), width: .fixed(span == 30 ? 6 : 18))
                 .foregroundStyle(by: .value("Agent", b.agent))
         }
         .chartForegroundStyleScale(domain: agents, range: agents.map { Theme.agentColor($0) })
+        .chartXSelection(value: $selectedDay)
         .chartYAxis {
             AxisMarks { v in
                 AxisGridLine().foregroundStyle(Theme.chartGrid)
-                AxisValueLabel { if let c = v.as(Double.self) { Text(Format.cost(c)).font(.dataSmall).foregroundStyle(Theme.fgSubtle) } }
+                AxisValueLabel { if let c = v.as(Double.self) { Text(Format.cost(c)).font(.dateo(.caption)).monospacedDigit().foregroundStyle(Theme.fgSubtle) } }
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 5)) { _ in
-                AxisValueLabel().font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                AxisValueLabel().font(.dateo(.caption)).foregroundStyle(Theme.fgSubtle)
             }
         }
         .chartLegend(position: .bottom, alignment: .leading)
         .accessibilityLabel("Cost per day by agent")
+        .accessibilityHint("Tap a day to read its cost above the chart, or choose View as table.")
     }
 
     // MARK: Plan limits
@@ -113,16 +169,16 @@ struct UsageView: View {
         let agents = (d.agents ?? []).filter { !($0.limits ?? [:]).isEmpty || !($0.limitsError ?? "").isEmpty }
         if !agents.isEmpty {
             Card {
-                Text("Plan limits").font(.sectionTitle)
+                Text("Plan limits").panelTitle()
                 ForEach(agents) { a in
-                    VStack(alignment: .leading, spacing: Theme.space(2)) {
-                        HStack(spacing: Theme.space(2)) {
+                    VStack(alignment: .leading, spacing: Dateo.space2) {
+                        HStack(spacing: Dateo.space2) {
                             AgentChip(agent: a.agent)
-                            Text(a.identity?["email"] ?? a.identity?["label"] ?? "").font(.captionText).foregroundStyle(Theme.fgSubtle).lineLimit(1)
+                            Text(a.identity?["email"] ?? a.identity?["label"] ?? "").dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                             Spacer(minLength: 0)
                             if let p = a.plan?["subscriptionType"], !p.isEmpty { StatusBadge(word: p.capitalized, tone: .neutral) }
                         }
-                        if let e = a.limitsError, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                        if let e = a.limitsError, !e.isEmpty { Text("The plan limits could not be read. \(Problem.plain(e))").dateoText(.caption).foregroundStyle(Theme.danger) }
                         ForEach((a.limits ?? [:]).sorted(by: { $0.key < $1.key }), id: \.key) { key, l in
                             if let u = l.utilization { Meter(label: Self.limitName(key), share: u / 100, resets: l.resets_at.flatMap(BrokerClient.parseDate)) }
                         }
@@ -157,16 +213,16 @@ struct UsageView: View {
         if !m.isEmpty {
             let top = m.first?.1 ?? 1
             Card {
-                Text("Models").font(.sectionTitle)
+                Text("Models").panelTitle()
                 ForEach(m, id: \.0) { name, cost, out in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Dateo.space1) {
                         HStack {
-                            Text(name).font(.tableText).foregroundStyle(Theme.fg)
+                            Text(name).dateoText(.table).foregroundStyle(Theme.fg)
                             Spacer()
-                            Text("\(Format.cost(cost)) · \(Format.tokens(out)) out").font(.captionText).foregroundStyle(Theme.fgMuted).monospacedDigit()
+                            Text("\(Format.cost(cost)) · \(Format.tokens(out)) out").dateoText(.caption).foregroundStyle(Theme.fgMuted).monospacedDigit()
                         }
                         GeometryReader { g in
-                            RoundedRectangle(cornerRadius: 2).fill(Theme.chart[7])
+                            Capsule().fill(Theme.chart[7])
                                 .frame(width: max(2, g.size.width * (top > 0 ? cost / top : 0)), height: 6)
                         }
                         .frame(height: 6)
@@ -186,30 +242,30 @@ struct UsageView: View {
         .prefix(10)
         if !list.isEmpty {
             Card(padding: 0) {
-                Text("Most expensive sessions").font(.sectionTitle).padding([.horizontal, .top], Theme.space(4))
+                Text("Most expensive sessions").panelTitle().padding([.horizontal, .top], Dateo.space4)
                 ForEach(Array(list), id: \.0.id) { s, cost in
                     NavigationLink {
                         ChatView(agent: s.agent, session: s.id, title: s.title ?? "Session")
                     } label: {
-                        HStack(spacing: Theme.space(3)) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.title?.isEmpty == false ? s.title! : "Session").font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
-                                HStack(spacing: Theme.space(2)) {
+                        HStack(spacing: Dateo.space3) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(s.title?.isEmpty == false ? s.title! : "Session").dateoText(.table).foregroundStyle(Theme.fg).lineLimit(1)
+                                HStack(spacing: Dateo.space2) {
                                     AgentChip(agent: s.agent)
-                                    if let m = s.model { Text(m).font(.captionText).foregroundStyle(Theme.fgSubtle) }
+                                    if let m = s.model { Text(m).dateoText(.caption).foregroundStyle(Theme.fgSubtle) }
                                 }
                             }
                             Spacer(minLength: 0)
-                            Text(Format.cost(cost)).font(.tableText).foregroundStyle(Theme.fg).monospacedDigit()
+                            Text(Format.cost(cost)).dateoText(.table).foregroundStyle(Theme.fg).monospacedDigit()
                             IconView(.chevronRight, size: 16).foregroundStyle(Theme.fgSubtle)
                         }
-                        .padding(.horizontal, Theme.space(4))
-                        .frame(minHeight: 56)
+                        .padding(.horizontal, Dateo.space4)
+                        .frame(minHeight: Theme.rowHTouch)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.bottom, Theme.space(2))
+                .padding(.bottom, Dateo.space2)
             }
         }
     }
@@ -235,15 +291,15 @@ struct KpiTile: View {
     var note: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space(1)) {
-            HStack(spacing: Theme.space(1) + 2) {
-                IconView(icon, size: 14).foregroundStyle(Theme.fgMuted)
-                Text(label).font(.captionText).foregroundStyle(Theme.fgMuted).lineLimit(2)
+        VStack(alignment: .leading, spacing: Dateo.space1) {
+            HStack(spacing: Dateo.space2) {
+                IconView(icon, size: 16).foregroundStyle(Theme.fgMuted)
+                Text(label).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2)
             }
-            Text(value).font(.kpi).foregroundStyle(Theme.fg).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            if let note { Text(note).font(.captionText).foregroundStyle(Theme.fgSubtle).lineLimit(2) }
+            Text(value).dateoText(.kpi).foregroundStyle(Theme.fg).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            if let note { Text(note).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(2) }
         }
-        .padding(Theme.space(3))
+        .padding(Dateo.space3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusLg))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).stroke(Theme.border, lineWidth: 1))
@@ -259,21 +315,23 @@ struct Meter: View {
 
     var body: some View {
         let color = share >= 0.9 ? Theme.danger : share >= 0.75 ? Theme.warning : Theme.brand
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Dateo.space1) {
             HStack {
-                Text(label).font(.captionText).foregroundStyle(Theme.fgMuted)
+                Text(label).dateoText(.table).foregroundStyle(Theme.fg)
                 Spacer()
-                Text(Format.percent(share)).font(.labelText).foregroundStyle(share >= 0.75 ? color : Theme.fg).monospacedDigit()
+                Text(Format.percent(share)).dateoText(.table, weight: 500).foregroundStyle(Theme.fg).monospacedDigit()
             }
+            // Meter track: 6 pt, `bg-subtle`, `radius-pill`; the fill's ends clipped by the track.
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.bgSubtle)
-                    RoundedRectangle(cornerRadius: 3).fill(color).frame(width: g.size.width * min(max(share, 0), 1))
+                    Theme.bgSubtle
+                    color.frame(width: g.size.width * min(max(share, 0), 1))
                 }
+                .clipShape(Capsule())
             }
             .frame(height: 6)
             if let resets, resets > Date() {
-                Text("Resets \(resets.formatted(.relative(presentation: .named)))").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text("Resets \(resets.formatted(.relative(presentation: .named)))").dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
         }
         .accessibilityElement(children: .combine)

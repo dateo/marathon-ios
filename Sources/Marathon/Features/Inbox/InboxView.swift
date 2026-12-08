@@ -12,12 +12,15 @@ struct InboxView: View {
             if model.config?.isDemo == true {
                 Banner(tone: .info, title: "This is the demo, with sample data.",
                        message: "Answer the requests, open the agents, the terminal and the other tabs. Sign out under More › Settings to connect your stack.")
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: Dateo.space2, leading: Dateo.space4, bottom: Dateo.space2, trailing: Dateo.space4))
                     .listRowBackground(Color.clear)
             }
+            // Offline: the last known requests stay, with their time (Mobile 6).
             if let err = model.inboxError {
-                Banner(tone: .danger, title: "The stack does not answer.", message: err)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                Banner(tone: .warning, title: offlineLine,
+                       message: Problem.plain(err) + " The requests below are the last known; they update when the stack answers.",
+                       actionTitle: "Retry", action: { await model.refreshInbox() })
+                    .listRowInsets(EdgeInsets(top: Dateo.space2, leading: Dateo.space4, bottom: Dateo.space2, trailing: Dateo.space4))
                     .listRowBackground(Color.clear)
             }
             if !needs.isEmpty {
@@ -34,8 +37,10 @@ struct InboxView: View {
             if model.inboxLoaded, model.items.isEmpty {
                 EmptyState(icon: .inbox, title: "No waiting requests",
                            message: "When an agent needs a decision or an answer, it appears here and on your lock screen.")
-            } else if !model.inboxLoaded, model.inboxError == nil {
-                IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
+            } else if !model.inboxLoaded, let err = model.inboxError {
+                EmptyState(errorTitle: "The inbox could not be loaded", error: err) { await model.refreshInbox() }
+            } else if !model.inboxLoaded {
+                LoadingSkeleton()
             }
         }
         .refreshable { await model.refreshInbox() }
@@ -43,7 +48,7 @@ struct InboxView: View {
         .navigationDestination(for: String.self) { id in InboxItemView(itemId: id) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { NewSessionView() } label: { IconView(.plus, size: 20) }
+                NavigationLink { NewSessionView() } label: { IconButtonLabel(icon: .plus) }
                     .accessibilityLabel("New session")
             }
         }
@@ -51,19 +56,40 @@ struct InboxView: View {
         .dateoScreen()
     }
 
+    /// "Inbox · last updated 10:42 · Offline".
+    private var offlineLine: String {
+        model.inboxUpdated.map { "Inbox · last updated \(Format.clock($0)) · Offline" } ?? "Inbox · Offline"
+    }
+
     private func row(_ it: InboxItem) -> some View {
-        NavigationLink(value: it.id) { InboxRow(item: it) }
-            .swipeActions(edge: .trailing) {
-                if it.kind == "permission" {
-                    Button { quick(it, "permission.allow", "allow", [:]) } label: { Label("Allow", lucide: .check) }
-                        .tint(Theme.success)
-                    Button(role: .destructive) { quick(it, "permission.deny", "deny", ["reason": ""]) } label: { Label("Deny", lucide: .x) }
-                        .tint(Theme.danger)
-                } else if it.kind == "idle" || it.kind == "interrupted" {
-                    Button { quick(it, "\(it.kind).dismiss", "dismiss", [:]) } label: { Label("Dismiss", lucide: .x) }
-                        .tint(Theme.fgSubtle)
-                }
+        HStack(alignment: .top, spacing: 0) {
+            Button { model.inboxPath.append(it.id) } label: { InboxRow(item: it).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+            RowMenu(label: "Actions for this request") { actions(it) }
+        }
+        .swipeActions(edge: .trailing) {
+            if it.kind == "permission" {
+                Button { quick(it, "permission.allow", "allow", [:]) } label: { Label("Allow", lucide: .check) }
+                    .tint(Theme.success)
+                Button { quick(it, "permission.deny", "deny", ["reason": ""]) } label: { Label("Deny", lucide: .x) }
+                    .tint(Theme.danger)
+            } else if it.kind == "idle" || it.kind == "interrupted" {
+                Button { quick(it, "\(it.kind).dismiss", "dismiss", [:]) } label: { Label("Dismiss", lucide: .x) }
+                    .tint(Theme.fgMuted)
             }
+        }
+        .contextMenu { actions(it) }
+    }
+
+    /// The row's actions: its ⋯ menu, long-press and the swipe shortcuts.
+    @ViewBuilder private func actions(_ it: InboxItem) -> some View {
+        Button { model.inboxPath.append(it.id) } label: { Label("Open the request", lucide: .chevronRight) }
+        if it.kind == "permission" {
+            Button { quick(it, "permission.allow", "allow", [:]) } label: { Label("Allow", lucide: .check) }
+            Button { quick(it, "permission.deny", "deny", ["reason": ""]) } label: { Label("Deny", lucide: .x) }
+        } else if it.kind == "idle" || it.kind == "interrupted" {
+            Button { quick(it, "\(it.kind).dismiss", "dismiss", [:]) } label: { Label("Dismiss", lucide: .x) }
+        }
     }
 
     private func quick(_ it: InboxItem, _ event: String, _ source: String, _ ctx: JSONValue) {
@@ -84,32 +110,32 @@ struct InboxRow: View {
 
     var body: some View {
         let b = item.badge
-        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
-            HStack(spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space1) {
+            HStack(spacing: Dateo.space2) {
                 AgentChip(agent: item.agent)
                 StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
                 if item.urgency == "high" { StatusBadge(word: "Urgent", tone: .danger) }
                 Spacer(minLength: 0)
-                Text(Format.relative(item.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text(Format.relative(item.created)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                     .accessibilityLabel(Format.absolute(item.created))
             }
-            Text(item.summary).font(.tableText).foregroundStyle(Theme.fg).lineLimit(3)
+            Text(item.summary).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(3)
             if let s = item.sessionName {
-                HStack(spacing: 4) {
-                    IconView(.messagesSquare, size: 14)
-                    Text(s).font(.captionText).lineLimit(1)
+                HStack(spacing: Dateo.space1) {
+                    IconView(.messagesSquare, size: 16)
+                    Text(s).dateoText(.caption).lineLimit(1)
                 }
                 .foregroundStyle(Theme.fgMuted)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Session: \(s)")
             }
-            HStack(spacing: Theme.space(2)) {
-                Text(item.folder).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1)
+            HStack(spacing: Dateo.space2) {
+                Text(item.folder).dateoText(.data).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                 if item.status == "sending" { StatusBadge(word: "Sending…", tone: .info, icon: .loaderCircle, spinning: true) }
                 if item.status == "failed" { StatusBadge(word: "Not delivered", tone: .danger, icon: .circleX) }
             }
         }
-        .padding(.vertical, Theme.space(1))
+        .padding(.vertical, Dateo.space1)
     }
 }
 
@@ -139,7 +165,7 @@ struct InboxItemView: View {
                     if !item.sessionId.isEmpty {
                         ToolbarItem(placement: .topBarTrailing) {
                             NavigationLink { ChatView(agent: item.agent, session: item.sessionId, title: item.sessionName ?? item.agent) } label: {
-                                IconView(.messagesSquare, size: 20)
+                                IconButtonLabel(icon: .messagesSquare)
                             }
                             .accessibilityLabel("Open the conversation")
                         }
@@ -155,33 +181,35 @@ struct InboxItemView: View {
         }
         .navigationTitle(model.item(itemId).map { model.agentName($0.agent) } ?? "Request")
         .navigationBarTitleDisplayMode(.inline)
+        .hidesBottomNavigation()
         .dateoScreen()
     }
 
     private func header(_ item: InboxItem) -> some View {
         let b = item.badge
-        return VStack(alignment: .leading, spacing: Theme.space(2)) {
-            HStack(spacing: Theme.space(2)) {
+        return VStack(alignment: .leading, spacing: Dateo.space2) {
+            HStack(spacing: Dateo.space2) {
                 AgentChip(agent: item.agent)
                 StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
                 Spacer(minLength: 0)
-                Text(Format.relative(item.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text(Format.relative(item.created)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
             if let s = item.sessionName {
-                Text("Session: \(s)").font(.labelText).foregroundStyle(Theme.fg).lineLimit(2)
+                Text("Session: \(s)").dateoText(.label).foregroundStyle(Theme.fg).lineLimit(2)
             }
-            Text(item.cwd).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1).truncationMode(.middle)
+            Text(item.cwd).dateoText(.data).foregroundStyle(Theme.fgSubtle).lineLimit(1).truncationMode(.middle)
             if item.kind == "ask" {
                 Text(item.source == "phei"
-                     ? "Asked through phei (also answerable in its channels and at the terminal)"
-                     : "Asked through the stack MCP server (ask_user)")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                     ? "Asked through phei. You can also answer in its channels or at the terminal."
+                     : "Asked by the agent. You can also answer at the terminal.")
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
             if item.status == "failed", let e = item.error {
-                Banner(tone: .danger, title: "Not delivered.", message: e)
+                Banner(tone: .danger, title: "Your answer was not delivered.",
+                       message: Problem.plain(e) + " Answer again below.")
             }
         }
-        .padding(Theme.space(4))
+        .padding(Dateo.space4)
         .background(Theme.bgSurface)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
     }

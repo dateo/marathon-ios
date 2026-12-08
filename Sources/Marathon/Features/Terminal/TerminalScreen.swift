@@ -24,6 +24,7 @@ struct TerminalScreen: View {
     @State private var showShortcuts = false
     @State private var showSwitcher = false
     @State private var sessions: [SessionActivity] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isLogin: Bool { mode == "login" }
 
@@ -38,34 +39,41 @@ struct TerminalScreen: View {
         TerminalRepresentable(session: session)
             .background(Theme.navBg)
             .overlay(alignment: .top) { statusLine }
-            .overlay(alignment: .topTrailing) {
+            // A toast: bottom centre, `space-4` from the edges, fading in and out.
+            .overlay(alignment: .bottom) {
                 if session.copied {
-                    StatusBadge(word: "Copied", tone: .info, icon: .copy).padding(Theme.space(3)).transition(.opacity)
+                    StatusBadge(word: "Copied", tone: .info, icon: .copy).padding(Dateo.space4)
+                        .transition(.opacity)
                 }
             }
+            .animation(Motion.ui(session.copied ? Dateo.durationPanel : Dateo.durationOut, reduce: reduceMotion), value: session.copied)
             .navigationTitle(title ?? agent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
-                        Text(shownTitle).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
-                        HStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
-                            Text((session.activePane ?? pane).map { "\(agent) · \($0)" } ?? agent).font(.captionText).foregroundStyle(Theme.navFg)
+                        Text(shownTitle).dateoText(.sectionTitle).foregroundStyle(Theme.fg).lineLimit(1)
+                        HStack(spacing: Dateo.space1) {
+                            AgentMarker(agent: agent, look: model.looks[agent], size: 10)
+                            Text((session.activePane ?? pane).map { "\(model.agentName(agent)) · \($0)" } ?? model.agentName(agent))
+                                .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                         }
                     }
                 }
+                // At most two actions in the top bar, the rest under ⋯ (Mobile 3.1).
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { session.close(); dismiss() } label: { Text("Detach").dateoText(.label) }
+                        .accessibilityHint("Closes only this view; the session keeps running")
                     if !isLogin {
-                        Button { showSwitcher = true } label: { IconView(.messagesSquare, size: 20) }
-                            .accessibilityLabel("Switch session")
-                        Button { showShortcuts = true } label: { IconView(.keyboard, size: 20) }
-                            .accessibilityLabel("tmux shortcuts")
+                        Menu {
+                            Button { showSwitcher = true } label: { Label("Switch session", lucide: .messagesSquare) }
+                            Button { showShortcuts = true } label: { Label("Keyboard shortcuts", lucide: .keyboard) }
+                        } label: { IconButtonLabel(icon: .ellipsis) }
+                        .accessibilityLabel("More terminal actions")
                     }
-                    Button { session.close(); dismiss() } label: { Text("Detach").font(.labelText) }
-                        .accessibilityHint("Ends only this view; tmux keeps running")
                 }
             }
+            .hidesBottomNavigation()
             .sheet(isPresented: $showShortcuts) { ShortcutsSheet() }
             .sheet(isPresented: $showSwitcher) {
                 SessionSwitcher(agent: agent, sessions: sessions, active: session.activePane ?? pane) { picked in
@@ -91,21 +99,21 @@ struct TerminalScreen: View {
     @ViewBuilder private var statusLine: some View {
         switch session.state {
         case .connecting:
-            HStack(spacing: Theme.space(2)) {
-                IconView(.loaderCircle, size: 16, spinning: true)
-                Text("Opening the terminal…").font(.captionText)
+            HStack(spacing: Dateo.space2) {
+                IconView(.loaderCircle, size: 16, spinning: true, delayed: true)
+                Text("Opening the terminal…").dateoText(.caption)
             }
             .foregroundStyle(Theme.navFg)
-            .padding(Theme.space(3))
+            .padding(Dateo.space3)
         case .open:
             EmptyView()
         case .closed(let reason):
-            VStack(spacing: Theme.space(3)) {
-                Banner(tone: .warning, title: "The terminal ended.", message: reason)
-                Button { session.reconnect() } label: { ButtonLabel("Open it again", icon: .refreshCw) }
-                    .buttonStyle(DateoButtonStyle(role: .standard, fullWidth: false))
+            VStack(spacing: Dateo.space3) {
+                Banner(tone: .warning, title: "The terminal closed.",
+                       message: Problem.plain(reason) + " The session keeps running; open the terminal again to see it.",
+                       actionTitle: "Open the terminal again", action: { session.reconnect() })
             }
-            .padding(Theme.space(4))
+            .padding(Dateo.space4)
         }
     }
 }
@@ -341,7 +349,8 @@ private struct TerminalRepresentable: UIViewRepresentable {
     var session: TerminalSession
 
     func makeUIView(context: Context) -> TerminalView {
-        let font = UIFont(name: Plex.mono, size: 13) ?? .monospacedSystemFont(ofSize: 13, weight: .regular)
+        // `data` in IBM Plex Mono, scaled with Dynamic Type.
+        let font = UIFont.dateo(.data)
         let view = TerminalView(frame: .zero, font: font)
         view.terminalDelegate = session
         // The frame's colours: `nav-bg` ground, the dark theme's `fg` text, `brand` caret.
@@ -366,47 +375,56 @@ private struct KeyBar: View {
 
     static let keys: [(String, String?)] = [
         ("Esc", "\u{1b}"), ("Tab", "\t"), ("Ctrl", nil), ("^C", "\u{03}"), ("^B", "\u{02}"),
-        ("←", "\u{1b}[D"), ("↑", "\u{1b}[A"), ("↓", "\u{1b}[B"), ("→", "\u{1b}[C"),
+        ("Left", "\u{1b}[D"), ("Up", "\u{1b}[A"), ("Down", "\u{1b}[B"), ("Right", "\u{1b}[C"),
         ("PgUp", "\u{1b}[5~"), ("PgDn", "\u{1b}[6~"),
     ]
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: Dateo.space2) {
                 ForEach(Self.keys, id: \.0) { label, seq in
                     let on = seq == nil && session.ctrl
                     Button {
                         if let seq { session.send(seq) } else { session.toggleCtrl() }
                         Haptics.selection()
                     } label: {
-                        Text(label)
-                            .font(.custom(Plex.monoMedium, size: 15, relativeTo: .body))
-                            .frame(minWidth: 40, minHeight: 36)
-                            .padding(.horizontal, 6)
-                            .foregroundStyle(on ? Dateo.Value.brandInk.color(dark: true) : .white)
-                            .background(on ? Dateo.Value.brand.color(dark: true) : Color.white.opacity(0.08),
-                                        in: RoundedRectangle(cornerRadius: Theme.radiusMd))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Color.white.opacity(0.18), lineWidth: 1))
+                        // The frame's colours in both themes: `nav-hover` keys, `nav-fg-active` labels.
+                        Group {
+                            if let arrow = Self.arrow(label) { IconView(arrow, size: 20) } else { Text(label).dateoText(.label) }
+                        }
+                        .frame(minWidth: Theme.targetTouch, minHeight: Theme.targetTouch)
+                        .padding(.horizontal, Dateo.space1)
+                        .foregroundStyle(on ? Dateo.Value.brandInk.color(dark: true) : Theme.navFgActive)
+                        .background(on ? Dateo.Value.brand.color(dark: true) : Theme.navHover,
+                                    in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Dateo.Value.borderStrong.color(dark: true), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Self.spoken(label))
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, Theme.space(2))
-            .padding(.vertical, 4)
+            .padding(.horizontal, Dateo.space2)
+            .padding(.vertical, Dateo.space1)
         }
         .background(Theme.navBg)
     }
 
+    /// Arrow keys as chevrons (the Plex subset has no arrow glyphs).
+    static func arrow(_ label: String) -> Lucide? {
+        switch label {
+        case "Left": return .chevronLeft
+        case "Up": return .chevronUp
+        case "Down": return .chevronDown
+        case "Right": return .chevronRight
+        default: return nil
+        }
+    }
+
     static func spoken(_ label: String) -> String {
         switch label {
-        case "←": return "Left"
-        case "↑": return "Up"
-        case "↓": return "Down"
-        case "→": return "Right"
         case "^C": return "Control C"
-        case "^B": return "Control B, the tmux prefix"
+        case "^B": return "Control B, the terminal's prefix key"
         case "PgUp": return "Page up"
         case "PgDn": return "Page down"
         case "Esc": return "Escape"
@@ -421,7 +439,7 @@ private final class KeyBarHost: UIInputView {
 
     init(session: TerminalSession) {
         host = UIHostingController(rootView: KeyBar(session: session))
-        super.init(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 48), inputViewStyle: .keyboard)
+        super.init(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: Theme.targetTouch + Dateo.space2), inputViewStyle: .keyboard)
         allowsSelfSizing = true
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -431,7 +449,7 @@ private final class KeyBarHost: UIInputView {
             host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
             host.view.topAnchor.constraint(equalTo: topAnchor),
             host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
-            host.view.heightAnchor.constraint(equalToConstant: 48),
+            host.view.heightAnchor.constraint(equalToConstant: Theme.targetTouch + Dateo.space2),
         ])
     }
 
@@ -453,9 +471,9 @@ private struct SessionSwitcher: View {
             List {
                 Section {
                     Button { pick(nil) } label: {
-                        HStack(spacing: Theme.space(2)) {
+                        HStack(spacing: Dateo.space2) {
                             IconView(.squareTerminal, size: 16).foregroundStyle(Theme.fgMuted)
-                            Text("The whole tmux of \(agent)").font(.tableText).foregroundStyle(Theme.fg)
+                            Text("The whole terminal of \(AppModel.shared.agentName(agent))").dateoText(.table).foregroundStyle(Theme.fg)
                         }
                     }
                 }
@@ -463,14 +481,14 @@ private struct SessionSwitcher: View {
                 Section {
                     ForEach(sessions.filter { !($0.pane ?? "").isEmpty }) { s in
                         Button { pick(s.pane) } label: {
-                            HStack(spacing: Theme.space(3)) {
-                                AgentFace(agent: agent, mood: AgentMood(s), size: 28)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(s.label).font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
+                            HStack(spacing: Dateo.space3) {
+                                AgentFace(agent: agent, mood: AgentMood(s), size: Dateo.space8)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(s.label).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(1)
                                     if let step = s.currentStep {
-                                        Text(step).font(.captionText).foregroundStyle(Theme.brand).lineLimit(1)
+                                        Text(step).dateoText(.caption, weight: 500).foregroundStyle(Theme.fg).lineLimit(1)
                                     } else if s.state == .waiting {
-                                        Text("waiting").font(.captionText).foregroundStyle(Theme.warning)
+                                        Text("Waiting for you").dateoText(.caption).foregroundStyle(Theme.warning)
                                     }
                                 }
                                 Spacer(minLength: 0)
@@ -496,11 +514,11 @@ private struct ShortcutsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     static let groups: [(String, [(String, String)])] = [
-        ("Leave", [("Detach", "back to the app; tmux keeps running"), ("^b d", "detach (same)")]),
-        ("Windows", [("^b C", "new agent session window"), ("^b c", "new shell window"), ("^b n / p", "next / previous"), ("^b 0…9 / w", "go to / pick")]),
-        ("Panes", [("^b % / \"", "split │ / ─"), ("^b ←↑→↓", "move to pane"), ("^b z / x", "zoom / close")]),
-        ("Scroll", [("^b [", "scroll (q ends)"), ("PgUp / PgDn", "in scroll mode")]),
-        ("The agent", [("Esc", "interrupt the agent"), ("Esc Esc", "rewind / edit"), ("/", "slash commands")]),
+        ("Leave", [("Detach", "Back to the app; the session keeps running"), ("^b d", "Detach (the same)")]),
+        ("Windows", [("^b C", "New agent session window"), ("^b c", "New shell window"), ("^b n / p", "Next or previous window"), ("^b 0…9 / w", "Go to a window or pick one")]),
+        ("Panes", [("^b % / \"", "Split side by side or one above the other"), ("^b and an arrow key", "Move to the pane in that direction"), ("^b z / x", "Zoom or close the pane")]),
+        ("Scroll", [("^b [", "Scroll (q ends)"), ("PgUp / PgDn", "Page up or down in scroll mode")]),
+        ("The agent", [("Esc", "Interrupt the agent"), ("Esc Esc", "Rewind or edit"), ("/", "Slash commands")]),
     ]
 
     var body: some View {
@@ -508,15 +526,15 @@ private struct ShortcutsSheet: View {
             List {
                 Section {
                     Text("^b means Ctrl-b, then the key. On the key bar: ^B, then the key.")
-                        .font(.captionText).foregroundStyle(Theme.fgMuted)
+                        .dateoText(.caption).foregroundStyle(Theme.fgMuted)
                 }
                 .dateoRow()
                 ForEach(Self.groups, id: \.0) { title, rows in
                     Section {
                         ForEach(rows, id: \.0) { key, what in
-                            HStack(alignment: .firstTextBaseline, spacing: Theme.space(3)) {
-                                Text(key).font(.data).foregroundStyle(Theme.fg).frame(width: 110, alignment: .leading)
-                                Text(what).font(.tableText).foregroundStyle(Theme.fgMuted)
+                            HStack(alignment: .firstTextBaseline, spacing: Dateo.space3) {
+                                Text(key).dateoText(.data).foregroundStyle(Theme.fg).frame(width: Dateo.space10 * 3, alignment: .leading)
+                                Text(what).dateoText(.table).foregroundStyle(Theme.fgMuted)
                             }
                         }
                     } header: { SectionHeader(title) }
@@ -524,10 +542,10 @@ private struct ShortcutsSheet: View {
                 }
             }
             .dateoList()
-            .navigationTitle("tmux shortcuts")
+            .navigationTitle("Keyboard shortcuts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.font(.labelText) }
+                ToolbarItem(placement: .topBarTrailing) { Button("Close") { dismiss() }.dateoText(.label) }
             }
             .dateoScreen()
         }

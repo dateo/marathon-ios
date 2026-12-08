@@ -42,20 +42,20 @@ struct JobStatusRow: View {
 
     var body: some View {
         let b = job.badge
-        VStack(alignment: .leading, spacing: Theme.space(1)) {
-            HStack(spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space1) {
+            HStack(spacing: Dateo.space2) {
                 StatusBadge(word: b.word, tone: b.tone, icon: b.icon, spinning: job.state == "running")
-                Text(job.title).font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
+                Text(job.title).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(1)
                 Spacer(minLength: 0)
-                Text(Format.relative(job.created)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text(Format.relative(job.created)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
             if let e = job.error, !e.isEmpty {
-                Text(e).font(.captionText).foregroundStyle(Theme.danger)
+                Text(e).dateoText(.caption).foregroundStyle(Theme.danger)
             } else if let labels = job.labels, let step = job.step, labels.indices.contains(step), !job.finished {
-                Text("Step \(step + 1) of \(labels.count): \(labels[step])…").font(.captionText).foregroundStyle(Theme.fgMuted)
+                Text("Step \(step + 1) of \(labels.count): \(labels[step])…").dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Dateo.space1)
     }
 }
 
@@ -67,39 +67,44 @@ struct JobLogView: View {
     @State private var lines: [String] = []
     @State private var total = 0
     @State private var error: String?
+    @State private var attempt = 0
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                        Text(l).font(.dataSmall).foregroundStyle(Theme.fg).textSelection(.enabled)
+                        Text(l).dateoText(.data).foregroundStyle(Theme.fg).textSelection(.enabled)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding(Theme.space(4))
+                .padding(Dateo.space4)
             }
             .onChange(of: lines.count) { _, _ in proxy.scrollTo("end") }
         }
         .background(Theme.bgSunken)
         .safeAreaInset(edge: .top) {
             if let job {
-                JobStatusRow(job: job).padding(Theme.space(4)).frame(maxWidth: .infinity, alignment: .leading)
+                JobStatusRow(job: job).padding(Dateo.space4).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.bgSurface)
                     .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
             }
         }
-        .overlay { if let error { EmptyState(icon: .fileText, title: "No output", message: error) } }
+        .overlay {
+            if let error {
+                EmptyState(errorTitle: "The output could not be loaded", error: error) { self.error = nil; attempt += 1 }
+            }
+        }
         .navigationTitle(job?.title ?? "Operation")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: lines.joined(separator: "\n")) { IconView(.copy, size: 20) }
+                ShareLink(item: lines.joined(separator: "\n")) { IconButtonLabel(icon: .share) }
                     .accessibilityLabel("Share the output")
             }
         }
         .dateoScreen()
-        .task {
+        .task(id: attempt) {
             guard let client = model.client else { return }
             while !Task.isCancelled {
                 do {

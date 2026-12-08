@@ -20,6 +20,9 @@ struct ChatView: View {
     @State private var cursor: Int64 = 0
     @State private var more = false
     @State private var error: String?
+    /// Why the transcript could not be read (sending has its own `error`).
+    @State private var loadError: String?
+    @State private var errorTitle = "Not sent."
     @State private var draft = ""
     @State private var sending = false
     @State private var loaded = false
@@ -44,13 +47,17 @@ struct ChatView: View {
     @State private var choosingFiles = false
     /// Messages sent while the agent works, until the transcript has them.
     @State private var queued: [Queued] = []
+    @State private var confirmStop = false
+    /// Why Send did nothing (nothing written yet, files still uploading).
+    @State private var sendHint: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     struct Queued: Identifiable, Hashable { let id = UUID(); var text: String; var sent: Date }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.space(5)) {
+                LazyVStack(alignment: .leading, spacing: Dateo.space5) {
                     if more { MarkerLine(text: "Earlier messages are not shown") }
                     ForEach(Self.turns(entries)) { turn in
                         TurnView(turn: turn, agent: agent, session: session)
@@ -62,23 +69,30 @@ struct ChatView: View {
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }
-                .padding(Theme.space(4))
+                .padding(Dateo.space4)
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: entries.count) { _, _ in
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
+                withAnimation(Motion.ui(Dateo.durationPanel, reduce: reduceMotion)) { proxy.scrollTo("bottom", anchor: .bottom) }
             }
         }
         .background(Theme.bgPage)
-        .overlay { if !loaded { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) } }
+        .overlay {
+            if entries.isEmpty, let loadError {
+                EmptyState(errorTitle: "The conversation could not be loaded", error: loadError) { await load() }
+                    .background(Theme.bgPage)
+            } else if !loaded {
+                LoadingSkeleton(rows: 3).background(Theme.bgPage)
+            }
+        }
         .safeAreaInset(edge: .top) { waitingBanner }
         .safeAreaInset(edge: .bottom) { composer }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: Theme.space(3)) {
+                HStack(spacing: Dateo.space3) {
                     NavigationLink {
                         SessionDetailsView(agent: agent, session: session, cwd: live?.cwd ?? "",
                                            media: SessionMedia(entries), partial: more)
@@ -98,19 +112,25 @@ struct ChatView: View {
                     }
                 } label: {
                     VStack(spacing: 0) {
-                        HStack(spacing: 4) {
-                            Text(live?.label ?? title).font(.custom(Plex.semibold, size: 16, relativeTo: .headline)).foregroundStyle(.white).lineLimit(1)
-                            if canRename { IconView(.pencil, size: 12).foregroundStyle(Theme.navFg) }
+                        HStack(spacing: Dateo.space1) {
+                            Text(live?.label ?? title).dateoText(.sectionTitle).foregroundStyle(Theme.fg).lineLimit(1)
+                            if canRename { IconView(.pencil, size: 16).foregroundStyle(Theme.fgMuted) }
                         }
-                        HStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: 8, height: 8)
-                            Text(live?.currentStep ?? agent).font(.captionText).foregroundStyle(Theme.navFg).lineLimit(1)
+                        HStack(spacing: Dateo.space1) {
+                            AgentMarker(agent: agent, look: model.looks[agent], size: 10)
+                            Text(live?.currentStep ?? agent).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                         }
                     }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(canRename ? "Rename session" : (live?.label ?? title))
             }
+        }
+        .hidesBottomNavigation()
+        .confirmationDialog("Stop session \u{201C}\(live?.label ?? title)\u{201D}?", isPresented: $confirmStop, titleVisibility: .visible) {
+            Button("Stop session", role: .destructive) { Task { await stop() } }
+        } message: {
+            Text("The agent stops its current turn. The conversation stays, and you can continue it with a new prompt.")
         }
         .renameSession($renaming) { Task { await loadLive() } }
         .polling(every: 4) { await loadLive() }
@@ -144,14 +164,14 @@ struct ChatView: View {
         if let item = model.items.first(where: { $0.sessionId == session }) {
             let b = item.badge
             NavigationLink { InboxItemView(itemId: item.id) } label: {
-                HStack(spacing: Theme.space(2)) {
+                HStack(spacing: Dateo.space2) {
                     StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
-                    Text(item.summary).font(.tableText).foregroundStyle(Theme.fg).lineLimit(1)
+                    Text(item.summary).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(1)
                     Spacer(minLength: 0)
                     IconView(.chevronRight, size: 16).foregroundStyle(Theme.fgMuted)
                 }
-                .padding(.horizontal, Theme.space(4))
-                .frame(minHeight: Theme.targetTouch)
+                .padding(.horizontal, Dateo.space4)
+                .frame(minHeight: Theme.rowHTouch)
                 .background(b.tone.soft)
             }
             .buttonStyle(.plain)
@@ -160,43 +180,51 @@ struct ChatView: View {
 
     /// The prompt card: `bg-surface`, `control-border`, `radius-lg`; Send or Stop at the end.
     private var composer: some View {
-        VStack(spacing: Theme.space(2)) {
-            if let error { Banner(tone: .danger, title: "Not sent.", message: error) }
+        VStack(spacing: Dateo.space2) {
+            if let loadError, !entries.isEmpty { Banner.error("The conversation could not be updated.", loadError) }
+            if let error { Banner.error(errorTitle, error) }
             if let problem = dictation.problem { Banner(tone: .warning, title: "No dictation.", message: problem) }
+            if let sendHint {
+                Text(sendHint).dateoText(.caption).foregroundStyle(Theme.fgMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if !attachments.isEmpty {
                 AttachmentChips(items: attachments) { a in attachments.removeAll { $0.id == a.id } }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(alignment: .bottom, spacing: Theme.space(2)) {
+            HStack(alignment: .bottom, spacing: Dateo.space2) {
                 if canUpload { attachMenu }
                 TextField("Message \(agent)…", text: $draft, axis: .vertical)
-                    .font(.bodyText)
+                    .inputText()
                     .lineLimit(1...8)
                     .focused($composing)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, Dateo.space3)
+                    .onChange(of: draft) { _, _ in sendHint = nil }
                 if dictationOn { dictateButton }
                 if canStop {
-                    Button { Task { await stop() } } label: { IconView(.square, size: 16).frame(width: 36, height: 36) }
+                    Button { confirmStop = true } label: { IconButtonLabel(icon: .square) }
                         .foregroundStyle(Theme.danger)
                         .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.danger, lineWidth: 1))
-                        .accessibilityLabel("Stop")
+                        .accessibilityLabel("Stop session")
                 }
-                Button { Task { await send() } } label: {
-                    IconView(sending ? .loaderCircle : .arrowUp, size: 18, spinning: sending)
-                        .frame(width: 36, height: 36)
+                // Send stays enabled: a press with nothing to send says why (Mobile 4.4).
+                Button {
+                    if canSend { Task { await send() } } else { explainSend() }
+                } label: {
+                    IconView(sending ? .loaderCircle : .arrowUp, size: 20, spinning: sending, delayed: sending)
+                        .frame(width: Theme.targetTouch, height: Theme.targetTouch)
                         .foregroundStyle(Theme.brandInk)
                         .background(Theme.brand, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
                 }
-                .disabled(!canSend || sending)
-                .opacity(canSend ? 1 : 0.5)
+                .disabled(sending)
                 .accessibilityLabel("Send")
             }
-            .padding(.leading, Theme.space(3)).padding(.trailing, Theme.space(2)).padding(.vertical, 4)
+            .padding(.leading, Dateo.space3).padding(.trailing, Dateo.space1).padding(.vertical, Dateo.space1)
             .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusLg))
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg)
                 .stroke(composing ? Theme.brand : Theme.controlBorder, lineWidth: composing ? 2 : 1))
         }
-        .padding(.horizontal, Theme.space(4)).padding(.vertical, Theme.space(2))
+        .padding(.horizontal, Dateo.space4).padding(.vertical, Dateo.space2)
         .background(Theme.bgPage)
     }
 
@@ -209,6 +237,14 @@ struct ChatView: View {
         live = a.sessions?.first { $0.sessionId == session }
         canRename = a.has("rename")
         canUpload = a.has("uploads") && !session.isEmpty
+    }
+
+    /// Says why Send did nothing, and puts the cursor where the message goes.
+    private func explainSend() {
+        let uploading = attachments.contains { $0.path == nil && $0.error == nil }
+        sendHint = uploading ? "Wait until the files are uploaded, then send." : "Write a message or attach a file, then send."
+        composing = true
+        Haptics.error()
     }
 
     /// Text, or uploaded files, and nothing still uploading.
@@ -228,7 +264,7 @@ struct ChatView: View {
             }
             Button { choosingFiles = true } label: { Label("Choose files", lucide: .file) }
         } label: {
-            IconView(.paperclip, size: 18).frame(width: 36, height: 36).foregroundStyle(Theme.fgMuted)
+            IconButtonLabel(icon: .paperclip).foregroundStyle(Theme.fgMuted)
         }
         .disabled(sending || attachments.count >= Attachments.maxFiles)
         .accessibilityLabel("Attach photos or files")
@@ -326,10 +362,10 @@ struct ChatView: View {
                 queued.removeAll { typed.contains($0.text) || Date().timeIntervalSince($0.sent) > 600 }
             }
             cursor = r.cursor
-            error = nil
+            loadError = nil
         } catch {
             if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
-            self.error = error.localizedDescription
+            loadError = error.localizedDescription
         }
         loaded = true
     }
@@ -350,8 +386,8 @@ struct ChatView: View {
                 }
             }
         } label: {
-            IconView(dictation.isActive ? .square : .mic, size: dictation.isActive ? 14 : 18)
-                .frame(width: 36, height: 36)
+            IconView(dictation.isActive ? .square : .mic, size: dictation.isActive ? 16 : 20)
+                .frame(width: Theme.targetTouch, height: Theme.targetTouch)
                 .foregroundStyle(dictation.isActive ? Theme.danger : Theme.fgMuted)
                 .overlay {
                     if dictation.state == .listening {
@@ -375,11 +411,13 @@ struct ChatView: View {
         do {
             try await client.post("/api/chat/send", ["agent": agent, "session": session, "text": text])
             draft = ""
+            error = nil
             attachments = []
             if working { queued.append(Queued(text: text, sent: Date())) }
             Haptics.success()
             await load()
         } catch {
+            errorTitle = "Not sent."
             self.error = error.localizedDescription
             Haptics.error()
         }
@@ -388,8 +426,10 @@ struct ChatView: View {
     private func stop() async {
         do {
             try await model.client?.post("/api/chat/interrupt", ["agent": agent, "session": session])
+            error = nil
             Haptics.success()
         } catch {
+            errorTitle = "The session did not stop."
             self.error = error.localizedDescription
         }
     }
@@ -463,9 +503,9 @@ struct ChatView: View {
 private struct MarkerLine: View {
     var text: String
     var body: some View {
-        HStack(spacing: Theme.space(3)) {
+        HStack(spacing: Dateo.space3) {
             Rectangle().fill(Theme.border).frame(height: 1)
-            Text(text).font(.captionText).foregroundStyle(Theme.fgSubtle).multilineTextAlignment(.center)
+            Text(text).dateoText(.caption).foregroundStyle(Theme.fgSubtle).multilineTextAlignment(.center)
             Rectangle().fill(Theme.border).frame(height: 1)
         }
     }
@@ -481,32 +521,32 @@ private struct UserBubble: View {
 
     var body: some View {
         let parts = Attachments.split(text)
-        VStack(alignment: .trailing, spacing: Theme.space(1) + 2) {
+        VStack(alignment: .trailing, spacing: Dateo.space1) {
             if !parts.text.isEmpty {
                 HStack {
-                    Spacer(minLength: 48)
+                    Spacer(minLength: Dateo.space10 + Dateo.space2)
                     Text(parts.text)
-                        .font(.bodyText)
+                        .dateoText(.body)
                         .foregroundStyle(Theme.brandInk)
                         .textSelection(.enabled)
-                        .padding(.horizontal, Theme.space(3)).padding(.vertical, Theme.space(2) + 2)
+                        .padding(.horizontal, Dateo.space3).padding(.vertical, Dateo.space2)
                         .background(Theme.brand, in: UnevenRoundedRectangle(
                             topLeadingRadius: Theme.radiusLg, bottomLeadingRadius: Theme.radiusLg,
                             bottomTrailingRadius: Theme.radiusSm, topTrailingRadius: Theme.radiusLg))
                 }
             }
             if !parts.files.isEmpty {
-                HStack { Spacer(minLength: 48); AttachedFileChips(agent: agent, files: parts.files) }
+                HStack { Spacer(minLength: Dateo.space10 + Dateo.space2); AttachedFileChips(agent: agent, files: parts.files) }
             }
             if !images.isEmpty {
                 HStack {
-                    Spacer(minLength: 48)
+                    Spacer(minLength: Dateo.space10 + Dateo.space2)
                     ChatPictureStrip(agent: agent, session: session,
                                      pictures: images.map { ChatPicture(ref: $0.ref, caption: "Your picture") }, label: "Your picture")
                         .fixedSize(horizontal: images.count < 3, vertical: false)
                 }
             }
-            if let caption { Text(caption).font(.captionText).foregroundStyle(Theme.fgSubtle) }
+            if let caption { Text(caption).dateoText(.caption).foregroundStyle(Theme.fgSubtle) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -536,7 +576,7 @@ private struct TurnView: View {
         case "marker":
             MarkerLine(text: turn.text)
         default:
-            VStack(alignment: .leading, spacing: Theme.space(3)) {
+            VStack(alignment: .leading, spacing: Dateo.space3) {
                 ForEach(Array(turn.parts.enumerated()), id: \.offset) { _, part in
                     switch part {
                     case .text(let e): MarkdownText(e.text ?? "")
@@ -544,23 +584,25 @@ private struct TurnView: View {
                         StepsView(steps: steps)
                         let pics = steps.flatMap { s in (s.result?.images ?? []).map { ChatPicture(ref: $0.ref, caption: s.tool.title ?? s.tool.name ?? "") } }
                         if !pics.isEmpty {
-                            ChatPictureStrip(agent: agent, session: session, pictures: pics).padding(.leading, Theme.space(5))
+                            ChatPictureStrip(agent: agent, session: session, pictures: pics).padding(.leading, Dateo.space5)
                         }
                     }
                 }
                 if let m = turn.model {
                     Button { details.toggle() } label: {
-                        HStack(spacing: 4) {
-                            IconView(details ? .chevronDown : .chevronRight, size: 14)
-                            Text("Details").font(.captionText)
+                        HStack(spacing: Dateo.space1) {
+                            IconView(details ? .chevronDown : .chevronRight, size: 16)
+                            Text("Details").dateoText(.label)
                         }
                         .foregroundStyle(Theme.fgSubtle)
+                        .frame(minHeight: Theme.targetTouch)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(.isButton)
+                    .accessibilityValue(details ? "Expanded" : "Collapsed")
                     if details {
                         Text("\(m) · \(Format.number(Double(turn.tokensIn + turn.tokensOut))) tokens (\(Format.number(Double(turn.tokensIn))) in · \(Format.number(Double(turn.tokensOut))) out)")
-                            .font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                            .dateoText(.data).foregroundStyle(Theme.fgSubtle)
                     }
                 }
             }
@@ -575,37 +617,38 @@ private struct StepsView: View {
     @State private var open = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space(2)) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
-                HStack(spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space2) {
+            // A Disclosure opens in place, at once (Interface rules, Motion).
+            Button { open.toggle() } label: {
+                HStack(spacing: Dateo.space2) {
                     stateIcon(steps.last!)
-                    Text(summary).font(.tableText).foregroundStyle(Theme.fgMuted).lineLimit(1)
-                    IconView(open ? .chevronDown : .chevronRight, size: 14).foregroundStyle(Theme.fgSubtle)
+                    Text(summary).dateoText(.table).foregroundStyle(Theme.fgMuted).lineLimit(1)
+                    IconView(open ? .chevronDown : .chevronRight, size: 16).foregroundStyle(Theme.fgSubtle)
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 32)
+                .frame(minHeight: Theme.targetTouch)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityValue(open ? "Expanded" : "Collapsed")
 
             if open {
-                VStack(alignment: .leading, spacing: Theme.space(3)) {
+                VStack(alignment: .leading, spacing: Dateo.space3) {
                     ForEach(steps) { s in
-                        VStack(alignment: .leading, spacing: Theme.space(1)) {
-                            HStack(spacing: Theme.space(2)) {
+                        VStack(alignment: .leading, spacing: Dateo.space1) {
+                            HStack(spacing: Dateo.space2) {
                                 stateIcon(s)
-                                Text(s.tool.title ?? s.tool.name ?? "Step").font(.tableText).foregroundStyle(Theme.fg)
+                                Text(s.tool.title ?? s.tool.name ?? "Step").dateoText(.table).foregroundStyle(Theme.fg)
                             }
                             if let r = s.result, r.error == true {
-                                Text("This step did not succeed.").font(.captionText).foregroundStyle(Theme.danger)
+                                Text("This step did not succeed.").dateoText(.caption).foregroundStyle(Theme.danger)
                             }
                             if let d = s.tool.detail, !d.isEmpty { CodeBlock(code: d, language: s.tool.name ?? "") }
                             if let r = s.result?.text, !r.isEmpty { CodeBlock(code: r, language: "output") }
                         }
                     }
                 }
-                .padding(.leading, Theme.space(3))
+                .padding(.leading, Dateo.space3)
                 .overlay(alignment: .leading) { Rectangle().fill(Theme.border).frame(width: 1) }
             }
         }

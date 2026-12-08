@@ -34,7 +34,7 @@ struct FileViewer: View {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, Theme.space(4)).padding(.vertical, Theme.space(2))
+                .padding(.horizontal, Dateo.space4).padding(.vertical, Dateo.space2)
                 .background(Theme.bgSurface)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
             }
@@ -47,9 +47,9 @@ struct FileViewer: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { UIPasteboard.general.string = path } label: { Label("Copy the path", lucide: .copy) }
-                    if let text { ShareLink(item: text) { Label("Share the text", lucide: .externalLink) } }
+                    if let text { ShareLink(item: text) { Label("Share the text", lucide: .share) } }
                     if let pageURL { Link(destination: pageURL) { Label("Open page", lucide: .globe) } }
-                } label: { IconView(.ellipsis, size: 20).frame(width: 36, height: 32).contentShape(Rectangle()) }
+                } label: { IconButtonLabel(icon: .ellipsis) }
                 .accessibilityLabel("File actions")
             }
         }
@@ -61,12 +61,12 @@ struct FileViewer: View {
         if let error {
             EmptyState(icon: .fileText, title: "This file cannot be shown", message: error)
         } else if let image {
-            ScrollView([.horizontal, .vertical]) { Image(uiImage: image).resizable().scaledToFit().padding(Theme.space(4)) }
+            ScrollView([.horizontal, .vertical]) { Image(uiImage: image).resizable().scaledToFit().padding(Dateo.space4) }
         } else if let text {
             if hasPreview, mode == .preview {
                 if isMarkdown {
                     ScrollView {
-                        MarkdownText(text).padding(Theme.space(4)).frame(maxWidth: .infinity, alignment: .leading)
+                        MarkdownText(text).padding(Dateo.space4).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else if let pageURL {
                     SandboxedPage(url: pageURL)
@@ -75,7 +75,7 @@ struct FileViewer: View {
                 NumberedLines(text: text, language: ext, line: line)
             }
         } else if !loaded {
-            IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
+            IconView(.loaderCircle, size: 24, spinning: true, delayed: true).foregroundStyle(Theme.fgMuted)
         }
     }
 
@@ -126,10 +126,10 @@ private struct NumberedLines: View {
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, l in
-                        HStack(alignment: .top, spacing: Theme.space(3)) {
-                            Text("\(i + 1)").font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                        HStack(alignment: .top, spacing: Dateo.space3) {
+                            Text("\(i + 1)").dateoText(.data).foregroundStyle(Theme.fgSubtle)
                                 .frame(width: width, alignment: .trailing)
-                            Text(String(l).isEmpty ? " " : String(l)).font(.data).foregroundStyle(Theme.fg)
+                            Text(String(l).isEmpty ? " " : String(l)).dateoText(.data).foregroundStyle(Theme.fg)
                                 .fixedSize(horizontal: true, vertical: false)
                                 .textSelection(.enabled)
                         }
@@ -139,10 +139,10 @@ private struct NumberedLines: View {
                     }
                     if lines.count > Self.limit {
                         Text("\(lines.count - Self.limit) more lines are not shown here.")
-                            .font(.captionText).foregroundStyle(Theme.fgSubtle).padding(.top, Theme.space(3))
+                            .dateoText(.caption).foregroundStyle(Theme.fgSubtle).padding(.top, Dateo.space3)
                     }
                 }
-                .padding(Theme.space(3))
+                .padding(Dateo.space3)
             }
             .onAppear { if let line { proxy.scrollTo(line, anchor: .center) } }
         }
