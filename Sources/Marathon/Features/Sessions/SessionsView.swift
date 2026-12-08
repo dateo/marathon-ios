@@ -92,7 +92,7 @@ struct SessionsView: View {
                     }
                 } label: { IconButtonLabel(icon: .funnel) }
                 .accessibilityLabel("Filter")
-            }
+            }.noGlass()
         }
         .navigationDestination(item: $chat) { c in ChatView(agent: c.agent, session: c.session, title: c.title) }
         .overlay {

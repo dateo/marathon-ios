@@ -47,13 +47,13 @@ struct AgentLookView: View {
             .navigationTitle("Name and icon of \(agent)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }.noGlass()
                 ToolbarItem(placement: .confirmationAction) {
                     Button { Task { await save() } } label: {
                         if saving { IconView(.loaderCircle, size: 16, spinning: true) } else { Text("Save") }
                     }
                     .disabled(saving)
-                }
+                }.noGlass()
             }
             .dateoScreen()
         }

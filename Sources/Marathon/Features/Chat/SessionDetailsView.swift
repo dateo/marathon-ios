@@ -32,7 +32,6 @@ struct SessionDetailsView: View {
                             Spacer(minLength: 0)
                             ForEach(f.ops, id: \.self) { op in StatusBadge(word: op, tone: op == "read" ? .neutral : .info) }
                         }
-                        .frame(minHeight: Theme.rowHTouch)
                     }
                     .accessibilityLabel("\(f.path), \(f.ops.joined(separator: ", "))")
                 }
@@ -92,11 +91,12 @@ struct SessionDetailsView: View {
         } header: {
             HStack(spacing: Dateo.space2) {
                 IconView(icon, size: 16)
-                SectionHeader(title)
+                Text(title).dateoText(.label)
                 Spacer()
                 Text("\(n)").dateoText(.caption)
             }
             .foregroundStyle(Theme.fgMuted)
+            .dateoHeader()
         }
         .dateoRow()
     }

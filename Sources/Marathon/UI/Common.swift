@@ -402,7 +402,7 @@ struct SectionHeader: View {
     var title: String
     init(_ title: String) { self.title = title }
     var body: some View {
-        Text(title).dateoText(.label).foregroundStyle(Theme.fgMuted).textCase(nil)
+        Text(title).dateoText(.label).foregroundStyle(Theme.fgMuted).dateoHeader()
     }
 }
 

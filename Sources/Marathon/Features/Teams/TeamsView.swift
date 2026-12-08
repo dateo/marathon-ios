@@ -92,7 +92,7 @@ struct TeamsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { editing = .new } label: { IconButtonLabel(icon: .plus) }.accessibilityLabel("New team")
-            }
+            }.noGlass()
         }
         .sheet(item: $editing) { target in
             TeamForm(target: target, agents: agents.map(\.agent)) { Task { await load() } }
@@ -369,12 +369,12 @@ private struct TeamForm: View {
             .navigationTitle(editing.map { "Edit \($0.team.name)" } ?? "New team")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.dateoText(.label) }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.dateoText(.label) }.noGlass()
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editing == nil ? "Create team" : "Save") { Task { await save() } }
                         .dateoText(.label)
                         .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || picked.isEmpty)
-                }
+                }.noGlass()
             }
             .dateoScreen()
             .onAppear {

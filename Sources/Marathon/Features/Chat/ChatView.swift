@@ -104,7 +104,7 @@ struct ChatView: View {
                             .accessibilityLabel("Open the terminal")
                     }
                 }
-            }
+            }.noGlass()
             ToolbarItem(placement: .principal) {
                 Button {
                     if canRename, !session.isEmpty {
@@ -124,7 +124,7 @@ struct ChatView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(canRename ? "Rename session" : (live?.label ?? title))
-            }
+            }.noGlass()
         }
         .hidesBottomNavigation()
         .confirmationDialog("Stop session \u{201C}\(live?.label ?? title)\u{201D}?", isPresented: $confirmStop, titleVisibility: .visible) {

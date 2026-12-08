@@ -35,7 +35,6 @@ struct AgentsView: View {
                     let sessions = agent.sessions ?? []
                     if sessions.isEmpty {
                         Text("No session running").dateoText(.table).foregroundStyle(Theme.fgMuted)
-                            .frame(minHeight: Theme.rowHTouch)
                     }
                     ForEach(sessions) { s in sessionRow(agent, s) }
                     ForEach((agent.runs ?? []).prefix(5)) { RunRow(run: $0) }
@@ -81,7 +80,7 @@ struct AgentsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { NewSessionView() } label: { IconButtonLabel(icon: .plus) }.accessibilityLabel("New session")
-            }
+            }.noGlass()
         }
         .brandToolbar()
         .refreshable { await load() }
@@ -134,6 +133,9 @@ struct AgentsView: View {
             .foregroundStyle(Theme.fgMuted)
             .accessibilityLabel("Actions for \(model.agentName(agent.agent))")
         }
+        .padding(.top, -Dateo.space2)
+        .padding(.bottom, -Dateo.space2)
+        .dateoHeader()
     }
 
     @ViewBuilder private func agentFacts(_ agent: AgentActivity) -> some View {

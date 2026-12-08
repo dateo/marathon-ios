@@ -88,7 +88,8 @@ struct MCPView: View {
                             }
                         }
                     } header: {
-                        HStack(spacing: Dateo.space2) { AgentChip(agent: a.agent); Text("Own servers").dateoText(.label).foregroundStyle(Theme.fgMuted).textCase(nil) }
+                        HStack(spacing: Dateo.space2) { AgentChip(agent: a.agent); Text("Own servers").dateoText(.label).foregroundStyle(Theme.fgMuted) }
+                            .dateoHeader()
                     }
                     .dateoRow()
                 }
@@ -107,7 +108,7 @@ struct MCPView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await check() } } label: { IconButtonLabel(icon: .refreshCw) }.accessibilityLabel("Check now")
-            }
+            }.noGlass()
         }
         .confirmationDialog(confirmRemove.map { "Remove \u{201C}\($0.name)\u{201D} from \(model.agentName($0.agent))?" } ?? "",
                             isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }),

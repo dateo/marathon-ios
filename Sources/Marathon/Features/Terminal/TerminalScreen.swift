@@ -59,7 +59,7 @@ struct TerminalScreen: View {
                                 .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                         }
                     }
-                }
+                }.noGlass()
                 // At most two actions in the top bar, the rest under ⋯ (Mobile 3.1).
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { session.close(); dismiss() } label: { Text("Detach").dateoText(.label) }
@@ -71,7 +71,7 @@ struct TerminalScreen: View {
                         } label: { IconButtonLabel(icon: .ellipsis) }
                         .accessibilityLabel("More terminal actions")
                     }
-                }
+                }.noGlass()
             }
             .hidesBottomNavigation()
             .sheet(isPresented: $showShortcuts) { ShortcutsSheet() }
@@ -545,7 +545,7 @@ private struct ShortcutsSheet: View {
             .navigationTitle("Keyboard shortcuts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("Close") { dismiss() }.dateoText(.label) }
+                ToolbarItem(placement: .topBarTrailing) { Button("Close") { dismiss() }.dateoText(.label) }.noGlass()
             }
             .dateoScreen()
         }

@@ -56,7 +56,7 @@ struct ChannelsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await load() } } label: { IconView(.refreshCw, size: 20) }.accessibilityLabel("Refresh")
-            }
+            }.noGlass()
         }
         .refreshable { await load() }
         .task { await load() }

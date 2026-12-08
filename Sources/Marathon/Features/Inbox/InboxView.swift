@@ -50,7 +50,7 @@ struct InboxView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { NewSessionView() } label: { IconButtonLabel(icon: .plus) }
                     .accessibilityLabel("New session")
-            }
+            }.noGlass()
         }
         .brandToolbar()
         .dateoScreen()
@@ -168,7 +168,7 @@ struct InboxItemView: View {
                                 IconButtonLabel(icon: .messagesSquare)
                             }
                             .accessibilityLabel("Open the conversation")
-                        }
+                        }.noGlass()
                     }
                 }
                 .onAppear { load(item) }

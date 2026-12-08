@@ -56,8 +56,8 @@ struct IconView: View {
 extension Lucide {
     private static var cache: [String: UIImage] = [:]
 
-    /// The icon as a template image, for the places that only take images: 20 in the
-    /// bottom navigation, 16 in menus and swipe actions (Iconography sizes).
+    /// The icon as a template image, for the places that only take images: 16 in
+    /// menus and swipe actions, 20 in lists (Iconography sizes).
     func uiImage(size: CGFloat = 20) -> UIImage {
         let key = "\(rawValue)@\(size)"
         if let img = Self.cache[key] { return img }
@@ -77,8 +77,6 @@ extension Lucide {
         return img
     }
 
-    /// The bottom navigation's 20 pt icon.
-    var image: Image { Image(uiImage: uiImage()) }
     /// A menu's 16 pt icon.
     var menuImage: Image { Image(uiImage: uiImage(size: 16)) }
 }
@@ -87,11 +85,6 @@ extension Label where Title == Text, Icon == Image {
     /// A label with a 16 pt Lucide icon, for menus and swipe actions.
     init(_ title: String, lucide: Lucide) {
         self.init { Text(title) } icon: { lucide.menuImage }
-    }
-
-    /// A bottom-navigation item: 20 pt Lucide icon above its label.
-    init(tab title: String, lucide: Lucide) {
-        self.init { Text(title) } icon: { lucide.image }
     }
 }
 

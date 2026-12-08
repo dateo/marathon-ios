@@ -204,39 +204,7 @@ enum Appearance {
         UINavigationBar.appearance().compactAppearance = bar
         UINavigationBar.appearance().tintColor = UIColor(Theme.brand)
 
-        // The bottom navigation (Mobile 3.2): `nav-bg`, items `nav-fg`, the active one
-        // `nav-fg-active` with a `marker-w` `brand` bar on its top edge, labels `caption`
-        // 500; the count `danger` with `brand-ink`.
-        let tab = UITabBarAppearance()
-        tab.configureWithOpaqueBackground()
-        tab.backgroundColor = UIColor(Theme.navBg)
-        tab.shadowColor = .clear
-        tab.selectionIndicatorImage = markerImage()
-        let label = Plex.uiFont(.caption, weight: 500)
-        for layout in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
-            layout.normal.titleTextAttributes = [.font: label, .foregroundColor: UIColor(Theme.navFg)]
-            layout.normal.iconColor = UIColor(Theme.navFg)
-            layout.selected.titleTextAttributes = [.font: label, .foregroundColor: UIColor(Theme.navFgActive)]
-            layout.selected.iconColor = UIColor(Theme.navFgActive)
-            layout.normal.badgeBackgroundColor = UIColor(Theme.danger)
-            layout.normal.badgeTextAttributes = [.foregroundColor: UIColor(Theme.brandInk), .font: label]
-            layout.selected.badgeBackgroundColor = UIColor(Theme.danger)
-            layout.selected.badgeTextAttributes = [.foregroundColor: UIColor(Theme.brandInk), .font: label]
-        }
-        UITabBar.appearance().standardAppearance = tab
-        UITabBar.appearance().scrollEdgeAppearance = tab
-
         UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont.dateo(.label)], for: .normal)
-    }
-
-    /// The active item's marker: a `marker-w` `brand` bar along the top edge, stretched to the item's width.
-    private static func markerImage() -> UIImage {
-        let h: CGFloat = Dateo.markerW + 2
-        let img = UIGraphicsImageRenderer(size: CGSize(width: 1, height: h)).image { ctx in
-            UIColor(Theme.brand).setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: Dateo.markerW))
-        }
-        return img.resizableImage(withCapInsets: UIEdgeInsets(top: Dateo.markerW, left: 0, bottom: 1, right: 0), resizingMode: .stretch)
     }
 }
 
@@ -254,8 +222,11 @@ extension View {
     }
 
     /// A List on the page ground (rows: `.dateoRow()`).
+    /// Plain style: the system's inset-grouped sections take a ~26 pt radius on iOS 26
+    /// that no setting changes; rows run full width on `bg-surface` with `border` lines.
     func dateoList() -> some View {
         self
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Theme.bgPage)
             .environment(\.defaultMinListRowHeight, Theme.rowHTouch)
@@ -264,10 +235,47 @@ extension View {
     /// A list row or section on the working surface.
     func dateoRow() -> some View {
         listRowBackground(Theme.bgSurface)
+            .listRowInsets(EdgeInsets(top: Dateo.space1, leading: Dateo.space4, bottom: Dateo.space1, trailing: Dateo.space4))
+            .listRowSeparatorTint(Theme.border)
+    }
+
+    /// A list section's header: sentence case, full width on the given ground, so a
+    /// pinned header covers the rows under it.
+    func dateoHeader(ground: Color = Theme.bgPage) -> some View {
+        self
+            .textCase(nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Dateo.space4)
+            .padding(.top, Dateo.space4)
+            .padding(.bottom, Dateo.space2)
+            .background(ground)
+            .listRowInsets(EdgeInsets())
     }
 
     /// Full-screen phone tasks (a conversation, the terminal, a request) hide the bottom navigation.
     func hidesBottomNavigation() -> some View {
-        toolbar(.hidden, for: .tabBar)
+        modifier(FullScreenTask())
+    }
+}
+
+private struct FullScreenTask: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var counted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if !counted { counted = true; model.fullScreenTasks += 1 } }
+            .onDisappear { if counted { counted = false; model.fullScreenTasks = max(0, model.fullScreenTasks - 1) } }
+    }
+}
+
+extension ToolbarContent {
+    /// Toolbar items without the iOS 26 glass capsule: icons stand on the top bar.
+    @ToolbarContentBuilder func noGlass() -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }

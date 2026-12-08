@@ -53,6 +53,9 @@ final class AppModel {
     }
 
     var tab: Tab = .inbox
+    /// Full-screen tasks on screen (a conversation, the terminal, a request): while
+    /// any is shown, the bottom navigation hides (Mobile 3.2).
+    var fullScreenTasks = 0
     /// The Inbox tab's navigation: a tapped notification opens its request.
     var inboxPath: [String] = []
 

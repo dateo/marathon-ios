@@ -101,7 +101,7 @@ struct JobLogView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: lines.joined(separator: "\n")) { IconButtonLabel(icon: .share) }
                     .accessibilityLabel("Share the output")
-            }
+            }.noGlass()
         }
         .dateoScreen()
         .task(id: attempt) {

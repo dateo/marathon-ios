@@ -51,7 +51,7 @@ struct FileViewer: View {
                     if let pageURL { Link(destination: pageURL) { Label("Open page", lucide: .globe) } }
                 } label: { IconButtonLabel(icon: .ellipsis) }
                 .accessibilityLabel("File actions")
-            }
+            }.noGlass()
         }
         .dateoScreen()
         .task(id: path) { await load() }

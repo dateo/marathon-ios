@@ -121,14 +121,14 @@ struct PictureViewer: View {
             .navigationTitle(picture.caption.isEmpty ? "Picture" : picture.caption)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }.noGlass()
                 if let image {
                     ToolbarItem(placement: .topBarTrailing) {
                         ShareLink(item: Image(uiImage: image), preview: SharePreview(picture.caption, image: Image(uiImage: image))) {
                             IconView(.share, size: 20)
                         }
                         .accessibilityLabel("Share")
-                    }
+                    }.noGlass()
                     // Pinch is a shortcut: the same zoom with buttons (Mobile 4.3).
                     ToolbarItemGroup(placement: .bottomBar) {
                         Button("Zoom out") { scale = max(1, scale / 1.5) }.disabled(scale <= 1)
@@ -136,7 +136,7 @@ struct PictureViewer: View {
                         Button("Fit") { scale = 1 }.disabled(scale == 1)
                         Spacer()
                         Button("Zoom in") { scale = min(5, scale * 1.5) }.disabled(scale >= 5)
-                    }
+                    }.noGlass()
                 }
             }
             .dateoScreen()

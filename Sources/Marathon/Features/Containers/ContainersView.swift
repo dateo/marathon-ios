@@ -107,7 +107,7 @@ struct ContainersView: View {
                 } label: { IconButtonLabel(icon: .ellipsis) }
                 .disabled(!connected)
                 .accessibilityLabel("Stack operations")
-            }
+            }.noGlass()
         }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                             titleVisibility: .visible, presenting: confirm) { c in

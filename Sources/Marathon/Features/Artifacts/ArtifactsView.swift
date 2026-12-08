@@ -225,7 +225,7 @@ struct ArtifactDetailView: View {
             if detail != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showInfo = true } label: { IconButtonLabel(icon: .info) }.accessibilityLabel("About this artifact")
-                }
+                }.noGlass()
             }
         }
         .sheet(isPresented: $showInfo) {
@@ -234,7 +234,7 @@ struct ArtifactDetailView: View {
                     .background(Theme.bgPage)
                     .navigationTitle("About")
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showInfo = false } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showInfo = false } }.noGlass() }
                     .dateoScreen()
             }
             .presentationDetents([.medium, .large])
