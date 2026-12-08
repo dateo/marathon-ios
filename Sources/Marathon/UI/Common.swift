@@ -521,3 +521,44 @@ struct SearchField: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
     }
 }
+
+/// A segmented control (SegmentedControl): a `bg-subtle` track with a 1 px
+/// `control-border` and `radius-md`, 44 pt high; the selected segment on
+/// `bg-surface` with `fg` text, the others `fg-muted`, labels in `label` 500.
+struct Segmented<Value: Hashable>: View {
+    var label: String
+    @Binding var selection: Value
+    var options: [(value: Value, title: String)]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, o in
+                let on = o.value == selection
+                Button {
+                    withAnimation(Motion.ui(Dateo.durationIn, reduce: reduceMotion)) { selection = o.value }
+                    Haptics.selection()
+                } label: {
+                    Text(o.title).dateoText(.label, weight: 500).lineLimit(1)
+                        .foregroundStyle(on ? Theme.fg : Theme.fgMuted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: Theme.radiusSm).fill(Theme.bgSurface)
+                                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSm).stroke(Theme.border, lineWidth: 1))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(Dateo.space1)
+        .frame(height: Theme.targetTouch)
+        .background(Theme.bgSubtle, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.controlBorder, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}

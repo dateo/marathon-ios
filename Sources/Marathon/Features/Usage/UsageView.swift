@@ -18,12 +18,7 @@ struct UsageView: View {
             VStack(alignment: .leading, spacing: Dateo.space4) {
                 if let error, data != nil { Banner.error("Usage could not be updated.", error) { await load() } }
                 if let d = data {
-                    Picker("Range", selection: $span) {
-                        Text("Today").tag(1)
-                        Text("7 days").tag(7)
-                        Text("30 days").tag(30)
-                    }
-                    .pickerStyle(.segmented)
+                    Segmented(label: "Range", selection: $span, options: [(1, "Today"), (7, "7 days"), (30, "30 days")])
                     kpis(d)
                     Card {
                         HStack {
@@ -75,12 +70,17 @@ struct UsageView: View {
         let input = r.map(\.input).reduce(0, +)
         let cached = r.map(\.cr).reduce(0, +)
         let busiest = (d.agents ?? []).compactMap { $0.limits?["five_hour"]?.utilization }.max()
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: Dateo.space3), GridItem(.flexible())], spacing: Dateo.space3) {
-            KpiTile(icon: .coins, label: "Cost at API prices", value: Format.cost(cost),
-                    note: before > 0 ? delta(cost, before) : nil)
-            KpiTile(icon: .arrowUp, label: "Output tokens", value: Format.tokens(r.map(\.out).reduce(0, +)))
-            KpiTile(icon: .databaseZap, label: "Input from the cache", value: input > 0 ? Format.percent(cached / input) : "—")
-            KpiTile(icon: .gauge, label: "Highest 5-hour plan use", value: busiest.map { Format.percent($0 / 100) } ?? "—")
+        // Both tiles of a row start at the top and share the row's height.
+        Grid(horizontalSpacing: Dateo.space3, verticalSpacing: Dateo.space3) {
+            GridRow(alignment: .top) {
+                KpiTile(icon: .coins, label: "Cost at API prices", value: Format.cost(cost),
+                        note: before > 0 ? delta(cost, before) : nil)
+                KpiTile(icon: .arrowUp, label: "Output tokens", value: Format.tokens(r.map(\.out).reduce(0, +)))
+            }
+            GridRow(alignment: .top) {
+                KpiTile(icon: .databaseZap, label: "Input from the cache", value: input > 0 ? Format.percent(cached / input) : "—")
+                KpiTile(icon: .gauge, label: "Highest 5-hour plan use", value: busiest.map { Format.percent($0 / 100) } ?? "—")
+            }
         }
     }
 
@@ -299,7 +299,7 @@ struct KpiTile: View {
             if let note { Text(note).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(2) }
         }
         .padding(Dateo.space3)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusLg))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).stroke(Theme.border, lineWidth: 1))
         .accessibilityElement(children: .combine)

@@ -227,6 +227,7 @@ extension View {
     func dateoList() -> some View {
         self
             .listStyle(.plain)
+            .listSectionSeparator(.hidden)
             .scrollContentBackground(.hidden)
             .background(Theme.bgPage)
             .environment(\.defaultMinListRowHeight, Theme.rowHTouch)
@@ -237,6 +238,7 @@ extension View {
         listRowBackground(Theme.bgSurface)
             .listRowInsets(EdgeInsets(top: Dateo.space1, leading: Dateo.space4, bottom: Dateo.space1, trailing: Dateo.space4))
             .listRowSeparatorTint(Theme.border)
+            .listSectionSeparator(.hidden)
     }
 
     /// A list section's header: sentence case, full width on the given ground, so a

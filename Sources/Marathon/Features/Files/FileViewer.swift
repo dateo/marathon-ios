@@ -30,10 +30,7 @@ struct FileViewer: View {
     var body: some View {
         VStack(spacing: 0) {
             if hasPreview, text != nil {
-                Picker("View", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
+                Segmented(label: "View", selection: $mode, options: Mode.allCases.map { ($0, $0.rawValue) })
                 .padding(.horizontal, Dateo.space4).padding(.vertical, Dateo.space2)
                 .background(Theme.bgSurface)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }

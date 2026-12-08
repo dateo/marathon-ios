@@ -351,11 +351,8 @@ private struct TeamForm: View {
                 .dateoRow()
                 if editing != nil {
                     Section {
-                        Picker("", selection: $spawnMode) {
-                            Text("Ask me first").tag("ask")
-                            Text("Without asking").tag("free")
-                        }
-                        .pickerStyle(.segmented)
+                        Segmented(label: "How the leader starts sessions", selection: $spawnMode,
+                                  options: [("ask", "Ask me first"), ("free", "Without asking")])
                         Stepper("At most \(spawnMax) at a time", value: $spawnMax, in: 1...20).dateoText(.table)
                     } header: { SectionHeader("The leader starts sessions on the team's agents") }
                     .dateoRow()
