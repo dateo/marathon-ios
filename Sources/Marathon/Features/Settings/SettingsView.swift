@@ -1,13 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// The connection, push notifications, sign-out and the licences.
+/// The connection, push notifications and the licences (Sign out is at the end of More).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var status: JSONValue?
     @State private var testResult: String?
     @State private var busy = false
-    @State private var confirmSignOut = false
 
     var body: some View {
         List {
@@ -26,24 +25,24 @@ struct SettingsView: View {
 
             Section {
                 HStack {
-                    Text("This phone").font(.labelText)
+                    Text("This phone").dateoText(.label)
                     Spacer()
                     let p = pushBadge
                     StatusBadge(word: p.word, tone: p.tone, icon: p.icon)
                 }
-                if case .failed(let e) = model.push.state { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                if case .failed(let e) = model.push.state { Text(Problem.plain(e)).dateoText(.caption).foregroundStyle(Theme.danger) }
                 if let s = status {
                     HStack {
-                        Text("The stack sends alerts").font(.labelText)
+                        Text("The stack sends alerts").dateoText(.label)
                         Spacer()
                         StatusBadge(word: s["enabled"]?.bool == true ? "Yes" : "Not set up", tone: s["enabled"]?.bool == true ? .success : .warning)
                     }
-                    if let e = s["error"]?.string, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                    if let e = s["error"]?.string, !e.isEmpty { Text(e).dateoText(.caption).foregroundStyle(Theme.danger) }
                     ForEach(Array((s["devices"]?.array ?? []).enumerated()), id: \.offset) { _, d in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(d["device"]?.string ?? "Device").font(.tableText)
-                            Text("\(d["environment"]?.string ?? "") · …\(d["tokenSuffix"]?.string ?? "")").font(.dataSmall).foregroundStyle(Theme.fgSubtle)
-                            if let e = d["lastError"]?.string, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(d["device"]?.string ?? "Device").dateoText(.table)
+                            Text("\(d["environment"]?.string ?? "") · …\(d["tokenSuffix"]?.string ?? "")").dateoText(.data).foregroundStyle(Theme.fgSubtle)
+                            if let e = d["lastError"]?.string, !e.isEmpty { Text(e).dateoText(.caption).foregroundStyle(Theme.danger) }
                         }
                     }
                 }
@@ -57,38 +56,30 @@ struct SettingsView: View {
                 Button { Task { await test() } } label: { ButtonLabel("Send a test notification", icon: .bell, busy: busy) }
                     .buttonStyle(.standard)
                     .disabled(busy)
-                if let testResult { Text(testResult).font(.captionText).foregroundStyle(Theme.fgMuted) }
+                if let testResult { Text(testResult).dateoText(.caption).foregroundStyle(Theme.fgMuted) }
             } header: {
                 SectionHeader("Notifications")
             } footer: {
-                Text("The stack alerts this phone through Apple when a new request lands in the inbox. The stack's owner sets it up with BROKER_APNS_* (docs/how-to/get-push-notifications-on-iphone.md).")
-                    .font(.captionText).foregroundStyle(Theme.fgSubtle)
+                // The setting's name only for admins, who set it up on the stack.
+                Text(model.isAdmin
+                     ? "The stack alerts this phone through Apple when a new request lands in the inbox. Set it up on the stack with the BROKER_APNS_ settings (docs/how-to/get-push-notifications-on-iphone.md)."
+                     : "The stack alerts this phone through Apple when a new request lands in the inbox. The stack's owner sets this up.")
+                    .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
             .dateoRow()
-
-            Section {
-                Button { confirmSignOut = true } label: { ButtonLabel("Sign out", icon: .logOut) }
-                    .buttonStyle(.dangerOutline)
-            }
-            .listRowBackground(Color.clear)
 
             Section {
                 fact("Version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
                 fact("Alerts through", PushManager.apsEnvironment == "production" ? "Apple (production)" : "Apple (development)")
                 NavigationLink { LicencesView() } label: {
-                    Text("Licences").font(.labelText).foregroundStyle(Theme.fg)
+                    Text("Licences").dateoText(.label).foregroundStyle(Theme.fg)
                 }
             } footer: {
-                HStack { Spacer(); MarathonMark(kind: .wordmarkByDateo, height: 36); Spacer() }.padding(.top, Theme.space(4))
+                HStack { Spacer(); MarathonMark(kind: .wordmarkByDateo, height: 36); Spacer() }.padding(.top, Dateo.space4)
             }
             .dateoRow()
         }
         .dateoList()
-        .confirmationDialog("Sign out of this stack?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
-        } message: {
-            Text("This phone stops getting alerts from the stack until you sign in again.")
-        }
         .navigationTitle("Settings")
         .dateoScreen()
         .task { await loadStatus() }
@@ -96,9 +87,9 @@ struct SettingsView: View {
 
     private func fact(_ label: String, _ value: String, mono: Bool = false) -> some View {
         LabeledContent {
-            Text(value).font(mono ? .data : .tableText).foregroundStyle(Theme.fgMuted).lineLimit(1).truncationMode(.middle)
+            Text(value).dateoText(mono ? .data : .table).foregroundStyle(Theme.fgMuted).lineLimit(1).truncationMode(.middle)
         } label: {
-            Text(label).font(.labelText).foregroundStyle(Theme.fg)
+            Text(label).dateoText(.label).foregroundStyle(Theme.fg)
         }
     }
 
