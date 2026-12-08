@@ -5,7 +5,7 @@ attribution notices are in [NOTICE](NOTICE). It includes or uses the following t
 
 | Component | Where | Licence |
 |---|---|---|
-| IBM Plex Sans and IBM Plex Mono, by IBM Corp. | Bundled fonts in `Sources/Marathon/Resources/Fonts/` | SIL Open Font License 1.1 |
+| IBM Plex Sans and IBM Plex Mono, by IBM Corp. | Bundled fonts, from the DateoTokens package (`github.com/dateo/ui` v0.1.2, vendored in `Vendor/DateoTokens/Sources/DateoTokens/Resources/Fonts/`) | SIL Open Font License 1.1 |
 | Lucide icons, by Lucide Icons and Contributors (some icons derived from Feather, by Cole Bemis) | Icon outlines converted into `Sources/Marathon/Brand/LucideIcons.swift` by `Scripts/generate_assets.py` | ISC (Feather-derived icons: MIT) |
 | Simple Icons 16.39.0 (the NVIDIA and AMD logos only), by Simple Icons Collaborators | Logo outlines converted into `Sources/Marathon/Brand/AgentBrandIcons.swift` by `Scripts/generate_assets.py`, from marathon's web UI; the logos remain their owners' trademarks and only say what an agent runs on | CC0 1.0 Universal |
 | SwiftTerm, by Miguel de Icaza and contributors | Swift package dependency (1.2.5), used for the terminal view | MIT |
@@ -18,7 +18,7 @@ they may be used.
 ## IBM Plex
 
 The full licence text ships with the fonts, in
-[`Sources/Marathon/Resources/Fonts/OFL-IBM-Plex.txt`](Sources/Marathon/Resources/Fonts/OFL-IBM-Plex.txt),
+`OFL-IBM-Plex.txt` in the DateoTokens package (`Sources/DateoTokens/Resources/Fonts/`),
 and is copied below.
 
 ```text

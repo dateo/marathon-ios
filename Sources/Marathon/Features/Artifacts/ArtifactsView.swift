@@ -70,12 +70,12 @@ struct ArtifactsView: View {
         }
         List {
             if let error {
-                Banner(tone: .danger, title: "The library could not be loaded.", message: error).listRowBackground(Color.clear)
+                Banner.error("The library could not be loaded.", error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let started {
                 Banner(tone: .info, title: "Reading the artifacts of \(model.agentName(started)).",
                        message: "A session in the agent lists its account's artifacts and reads each once; they appear here as it goes.")
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if !shown.isEmpty {
                 Section {
@@ -89,11 +89,11 @@ struct ArtifactsView: View {
             if !agents.isEmpty {
                 Section {
                     ForEach(agents) { a in
-                        HStack(spacing: Theme.space(2)) {
-                            VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: Dateo.space2) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 AgentChip(agent: a.agent)
                                 if let acc = a.account, !acc.isEmpty {
-                                    Text(acc).font(.captionText).foregroundStyle(Theme.fgSubtle).lineLimit(1)
+                                    Text(acc).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                                 }
                             }
                             Spacer(minLength: 0)
@@ -111,16 +111,18 @@ struct ArtifactsView: View {
                     }
                 } header: { SectionHeader("Accounts") } footer: {
                     Text("Add its artifacts starts a session in the agent that reads its account's artifacts once. It changes nothing in the original.")
-                        .font(.captionText)
+                        .dateoText(.caption)
                 }
                 .dateoRow()
             }
         }
         .dateoList()
-        .searchable(text: $search, prompt: "Title, account or agent")
+        .safeAreaInset(edge: .top, spacing: 0) { SearchField(prompt: "Title, account or agent…", text: $search) }
         .overlay {
-            if data == nil, error == nil {
-                IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
+            if data == nil, let error {
+                EmptyState(errorTitle: "The library could not be loaded", error: error) { await load() }
+            } else if data == nil {
+                LoadingSkeleton()
             } else if data != nil, all.isEmpty {
                 EmptyState(icon: .library, title: "No artifacts yet",
                            message: "When a session publishes or reads an artifact, a copy lands here. Or add an account's artifacts below.")
@@ -165,21 +167,21 @@ struct ArtifactsView: View {
 private struct ArtifactRow: View {
     var artifact: Artifact
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space(1)) {
-            HStack(spacing: Theme.space(2)) {
-                Text(artifact.label).font(.tableMedium).foregroundStyle(Theme.fg).lineLimit(2)
+        VStack(alignment: .leading, spacing: Dateo.space1) {
+            HStack(spacing: Dateo.space2) {
+                Text(artifact.label).dateoText(.label).foregroundStyle(Theme.fg).lineLimit(2)
                 Spacer(minLength: 0)
                 if artifact.stale == true { StatusBadge(word: "Older copy", tone: .warning) }
             }
-            HStack(spacing: Theme.space(2)) {
+            HStack(spacing: Dateo.space2) {
                 if let a = artifact.agent, !a.isEmpty { AgentChip(agent: a) }
-                Text(Format.relative(artifact.updated)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text(Format.relative(artifact.updated)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
             if let acc = artifact.account, !acc.isEmpty {
-                Text(acc).font(.captionText).foregroundStyle(Theme.fgSubtle).lineLimit(1)
+                Text(acc).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(1)
             }
         }
-        .padding(.vertical, Theme.space(1))
+        .padding(.vertical, Dateo.space1)
     }
 }
 
@@ -193,39 +195,46 @@ struct ArtifactDetailView: View {
     @State private var error: String?
     @State private var showInfo = false
     @State private var forgetting = false
+    @State private var confirmForget = false
 
     var body: some View {
         Group {
             if let error {
-                EmptyState(icon: .library, title: "This artifact cannot be shown", message: error)
+                EmptyState(errorTitle: "This artifact cannot be shown", error: error) { await load() }
             } else if let d = detail {
                 if let v = d.view, let base = model.client?.config.baseURL, let url = URL(string: v, relativeTo: base)?.absoluteURL {
                     SandboxedPage(url: url)
                 } else {
-                    ScrollView { facts(d.artifact).padding(Theme.space(4)) }
+                    ScrollView { facts(d.artifact).padding(Dateo.space4) }
                 }
             } else {
-                IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
+                IconView(.loaderCircle, size: 24, spinning: true, delayed: true).foregroundStyle(Theme.fgMuted)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bgPage)
+        .confirmationDialog("Forget the copy of \u{201C}\(detail?.artifact.label ?? "this artifact")\u{201D}?",
+                            isPresented: $confirmForget, titleVisibility: .visible) {
+            Button("Forget the copy", role: .destructive) { Task { await forget() } }
+        } message: {
+            Text("Removes marathon's copy only; the original stays.")
+        }
         .navigationTitle(detail?.artifact.label ?? "Artifact")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if detail != nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showInfo = true } label: { IconView(.info, size: 20) }.accessibilityLabel("About this artifact")
-                }
+                    Button { showInfo = true } label: { IconButtonLabel(icon: .info) }.accessibilityLabel("About this artifact")
+                }.noGlass()
             }
         }
         .sheet(isPresented: $showInfo) {
             NavigationStack {
-                ScrollView { if let d = detail { facts(d.artifact).padding(Theme.space(4)) } }
+                ScrollView { if let d = detail { facts(d.artifact).padding(Dateo.space4) } }
                     .background(Theme.bgPage)
                     .navigationTitle("About")
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showInfo = false } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showInfo = false } }.noGlass() }
                     .dateoScreen()
             }
             .presentationDetents([.medium, .large])
@@ -235,19 +244,19 @@ struct ArtifactDetailView: View {
     }
 
     private func facts(_ a: Artifact) -> some View {
-        VStack(alignment: .leading, spacing: Theme.space(4)) {
+        VStack(alignment: .leading, spacing: Dateo.space4) {
             if a.stale == true {
                 Banner(tone: .warning, title: "This copy is older than the artifact.",
                        message: "A session changed it since the library copied it. The copy updates when a session reads it again.")
             }
             Card {
                 fact("Last touched by") { if let ag = a.agent { AgentChip(agent: ag) } }
-                if let acc = a.account, !acc.isEmpty { fact("Account") { Text(acc).font(.tableText) } }
-                fact("Updated") { Text(Format.absolute(a.updated)).font(.tableText) }
-                if let v = a.contentVersion ?? a.version { fact("Version of the copy") { Text(v).font(.dataSmall).lineLimit(1) } }
+                if let acc = a.account, !acc.isEmpty { fact("Account") { Text(acc).dateoText(.table) } }
+                fact("Updated") { Text(Format.absolute(a.updated)).dateoText(.table) }
+                if let v = a.contentVersion ?? a.version { fact("Version of the copy") { Text(v).dateoText(.data).lineLimit(1) } }
                 if let files = a.files, !files.isEmpty {
                     fact("Files") {
-                        Text(files.map(\.path).joined(separator: ", ")).font(.dataSmall).lineLimit(4)
+                        Text(files.map(\.path).joined(separator: ", ")).dateoText(.data).lineLimit(4)
                     }
                 }
                 if let u = a.url, let url = URL(string: u) {
@@ -259,28 +268,28 @@ struct ArtifactDetailView: View {
                 SectionHeader("History")
                 Card {
                     ForEach(Array(h.reversed().enumerated()), id: \.offset) { _, t in
-                        HStack(spacing: Theme.space(2)) {
+                        HStack(spacing: Dateo.space2) {
                             StatusBadge(word: t.action ?? "touched", tone: t.action == "published" || t.action == "edited" ? .info : .neutral)
                             if let ag = t.agent { AgentChip(agent: ag) }
                             Spacer(minLength: 0)
-                            Text(Format.relative(t.at)).font(.captionText).foregroundStyle(Theme.fgSubtle)
+                            Text(Format.relative(t.at)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                         }
                     }
                 }
             }
             if model.isAdmin {
-                Button { Task { await forget() } } label: { ButtonLabel("Forget the copy", icon: .trash2, busy: forgetting) }
+                Button { confirmForget = true } label: { ButtonLabel("Forget the copy", icon: .trash2, busy: forgetting) }
                     .buttonStyle(.dangerOutline)
                     .disabled(forgetting)
                 Text("Removes marathon's copy only; the original stays.")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
         }
     }
 
     private func fact<C: View>(_ label: String, @ViewBuilder _ value: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.captionText).foregroundStyle(Theme.fgMuted)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).dateoText(.caption).foregroundStyle(Theme.fgMuted)
             value()
         }
     }

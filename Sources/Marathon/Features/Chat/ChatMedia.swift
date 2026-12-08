@@ -45,7 +45,7 @@ struct ChatPictureStrip: View {
     var body: some View {
         if !pictures.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Theme.space(2)) {
+                HStack(spacing: Dateo.space2) {
                     ForEach(pictures) { p in
                         Button { open = p } label: {
                             ChatThumb(agent: agent, session: session, ref: p.ref)
@@ -115,20 +115,28 @@ struct PictureViewer: View {
                     EmptyState(icon: .image, title: "No picture",
                                message: "The agent did not send this picture. It may be from before the stack kept pictures.")
                 } else {
-                    IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
+                    LoadingSkeleton(rows: 1)
                 }
             }
             .navigationTitle(picture.caption.isEmpty ? "Picture" : picture.caption)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }.noGlass()
                 if let image {
                     ToolbarItem(placement: .topBarTrailing) {
                         ShareLink(item: Image(uiImage: image), preview: SharePreview(picture.caption, image: Image(uiImage: image))) {
-                            IconView(.externalLink, size: 18)
+                            IconView(.share, size: 20)
                         }
                         .accessibilityLabel("Share")
-                    }
+                    }.noGlass()
+                    // Pinch is a shortcut: the same zoom with buttons (Mobile 4.3).
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("Zoom out") { scale = max(1, scale / 1.5) }.disabled(scale <= 1)
+                        Spacer()
+                        Button("Fit") { scale = 1 }.disabled(scale == 1)
+                        Spacer()
+                        Button("Zoom in") { scale = min(5, scale * 1.5) }.disabled(scale >= 5)
+                    }.noGlass()
                 }
             }
             .dateoScreen()
@@ -179,17 +187,20 @@ struct AttachedFileChips: View {
     var files: [Attachments.Named]
 
     var body: some View {
-        FlowLayout(spacing: Theme.space(1) + 2) {
+        FlowLayout(spacing: Dateo.space2) {
             ForEach(files, id: \.self) { f in
                 NavigationLink { FileViewer(agent: agent, path: f.path) } label: {
-                    HStack(spacing: 4) {
+                    // The chip keeps its visible size; its hit area reaches `target-touch`.
+                    HStack(spacing: Dateo.space1) {
                         IconView(.paperclip, size: 14)
-                        Text(f.name).font(.captionText).lineLimit(1)
+                        Text(f.name).dateoText(.caption).lineLimit(1)
                     }
-                    .padding(.horizontal, Theme.space(2)).padding(.vertical, 4)
+                    .padding(.horizontal, Dateo.space2).padding(.vertical, Dateo.space1)
                     .foregroundStyle(Theme.fg)
-                    .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.border, lineWidth: 1))
+                    .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusSm))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSm).stroke(Theme.border, lineWidth: 1))
+                    .frame(minHeight: Theme.targetTouch)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Attached file \(f.name)")
@@ -254,9 +265,9 @@ struct AttachmentChips: View {
     var onRemove: (Attachment) -> Void
 
     var body: some View {
-        FlowLayout(spacing: Theme.space(1) + 2) {
+        FlowLayout(spacing: Dateo.space2) {
             ForEach(items) { a in
-                HStack(spacing: 4) {
+                HStack(spacing: Dateo.space1) {
                     if a.error != nil {
                         IconView(.triangleAlert, size: 14).foregroundStyle(Theme.danger)
                     } else if a.path == nil {
@@ -264,13 +275,13 @@ struct AttachmentChips: View {
                     } else {
                         IconView(a.isImage ? .image : .file, size: 14).foregroundStyle(Theme.fgMuted)
                     }
-                    Text(a.name).font(.captionText).foregroundStyle(Theme.fg).lineLimit(1)
-                    Button { onRemove(a) } label: { IconView(.x, size: 12).frame(width: 24, height: 24) }
+                    Text(a.name).dateoText(.caption).foregroundStyle(Theme.fg).lineLimit(1)
+                    Button { onRemove(a) } label: { IconButtonLabel(icon: .x, size: 14) }
                         .buttonStyle(.plain)
                         .foregroundStyle(Theme.fgMuted)
                         .accessibilityLabel("Remove \(a.name)")
                 }
-                .padding(.leading, Theme.space(2))
+                .padding(.leading, Dateo.space2)
                 .background(a.error != nil ? Theme.dangerSoft : Theme.bgSubtle, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(a.error ?? (a.path == nil ? "Uploading" : "Attached"))

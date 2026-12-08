@@ -106,8 +106,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             await AppModel.shared.refreshInbox()
         } catch {
             let c = UNMutableNotificationContent()
-            c.title = "Answer not sent"
-            c.body = error.localizedDescription
+            c.title = "Your answer was not sent"
+            c.body = "\(Problem.plain(error.localizedDescription)) Open the request to answer it again."
             c.userInfo = ["itemId": itemId]
             c.sound = .default
             try? await UNUserNotificationCenter.current().add(

@@ -2,7 +2,59 @@ import Foundation
 import Observation
 import UserNotifications
 
-enum Tab: Hashable { case inbox, agents, sessions, usage, more }
+import SwiftUI
+
+/// The bottom navigation (Mobile 3.2): marathon's phone destinations, then More.
+/// `more` shows the page last chosen in the More sheet, with More active in the bar.
+enum Tab: Hashable { case agents, inbox, sessions, more }
+
+/// The pages that live under More (Mobile 3.2), in the sidebar's order.
+enum MorePage: String, CaseIterable, Identifiable {
+    case usage, containers, mcp, teams, artifacts, channels, settings
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .usage: return "Usage"
+        case .containers: return "Containers"
+        case .mcp: return "MCP servers"
+        case .teams: return "Teams"
+        case .artifacts: return "Artifacts"
+        case .channels: return "Channels"
+        case .settings: return "Settings"
+        }
+    }
+    var icon: Lucide {
+        switch self {
+        case .usage: return .chartColumn
+        case .containers: return .container
+        case .mcp: return .plug
+        case .teams: return .users
+        case .artifacts: return .library
+        case .channels: return .radioTower
+        case .settings: return .settings
+        }
+    }
+}
+
+/// The colour scheme chosen under More: the system's, or always light or dark.
+enum SchemeChoice: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
 
 /// App-wide state: the broker connection, the live inbox, and where a tapped
 /// notification should lead.
@@ -18,8 +70,25 @@ final class AppModel {
     private(set) var inboxVersion: Int64 = 0
     var inboxError: String?
     private(set) var inboxLoaded = false
+    /// When the inbox last loaded, for the offline line ("last updated 10:42").
+    private(set) var inboxUpdated: Date?
+
+    /// Requests that wait for you: the bottom navigation's count and the app badge.
+    var attentionCount: Int { items.filter(\.needsYou).count }
+
+    /// The colour scheme chosen under More, kept on this phone.
+    var scheme: SchemeChoice = SchemeChoice(rawValue: UserDefaults.standard.string(forKey: "colourScheme") ?? "") ?? .system {
+        didSet { UserDefaults.standard.set(scheme.rawValue, forKey: "colourScheme") }
+    }
 
     var tab: Tab = .inbox
+    /// The More sheet is open; it does not switch the tab.
+    var showMore = false
+    /// The page under More that the `more` tab shows.
+    var morePage: MorePage = .usage
+    /// Full-screen tasks on screen (a conversation, the terminal, a request): while
+    /// any is shown, the bottom navigation hides (Mobile 3.2).
+    var fullScreenTasks = 0
     /// The Inbox tab's navigation: a tapped notification opens its request.
     var inboxPath: [String] = []
 
@@ -142,6 +211,7 @@ final class AppModel {
         inboxVersion = r.version
         items = r.items.sorted { $0.created > $1.created }
         inboxLoaded = true
+        inboxUpdated = Date()
         Task { await syncNotifications() }
     }
 
@@ -177,10 +247,10 @@ final class AppModel {
         }
     }
 
-    /// Badge = open requests; notifications of requests answered elsewhere go away.
+    /// Badge = requests that wait for you; notifications of requests answered elsewhere go away.
     private func syncNotifications() async {
         let center = UNUserNotificationCenter.current()
-        try? await center.setBadgeCount(items.count)
+        try? await center.setBadgeCount(attentionCount)
         let open = Set(items.map(\.id))
         let stale = await center.deliveredNotifications()
             .filter { n in (n.request.content.userInfo["itemId"] as? String).map { !open.contains($0) } ?? false }

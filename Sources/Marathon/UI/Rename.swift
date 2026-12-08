@@ -14,7 +14,7 @@ struct RenameModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert("Rename session", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
-                TextField("The session's own title", text: $name)
+                TextField("New name…", text: $name)
                     .textInputAutocapitalization(.sentences)
                 Button("Save") { if let t = target { Task { await save(t) } } }
                 Button("Cancel", role: .cancel) { target = nil }
@@ -22,7 +22,7 @@ struct RenameModifier: ViewModifier {
                 Text("Leave it empty to use the session's own title again.")
             }
             .alert("Not renamed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) { error = nil }
+                Button("Close", role: .cancel) { error = nil }
             } message: {
                 Text(error ?? "")
             }
@@ -37,7 +37,7 @@ struct RenameModifier: ViewModifier {
             Haptics.success()
             onDone()
         } catch {
-            self.error = error.localizedDescription
+            self.error = Problem.sentence(error.localizedDescription)
             Haptics.error()
         }
     }

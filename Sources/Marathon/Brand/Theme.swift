@@ -1,69 +1,54 @@
 import CoreText
+@_exported import DateoTokens
 import SwiftUI
 import UIKit
 
 // The dateo Design System (shared by every dateo product), applied natively:
 // colour tokens with their light and dark values, IBM Plex type, radii and
-// spacing. Never hard-code a colour; take it from here.
-
-extension Color {
-    /// A token with its light and dark value (tokens.json).
-    init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
-    }
-}
-
-extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-    }
-}
+// spacing, all from the DateoTokens package (generated from the guide's tokens.json).
+// Never hard-code a colour, a size or a duration; take it from here or from `Dateo`.
 
 enum Theme {
     // Surfaces
-    static let bgPage = Color(light: 0xF4F6F9, dark: 0x0D121C)
-    static let bgSurface = Color(light: 0xFFFFFF, dark: 0x141A26)
-    static let bgSubtle = Color(light: 0xEEF1F5, dark: 0x1A2130)
-    static let bgSunken = Color(light: 0xE6EAF0, dark: 0x0A0E16)
-    static let bgHover = Color(light: 0xEAF0F8, dark: 0x1E2738)
-    static let bgSelected = Color(light: 0xE2ECFC, dark: 0x1B2C4B)
-    static let border = Color(light: 0xDBE0E7, dark: 0x283143)
-    static let borderStrong = Color(light: 0xAEB7C4, dark: 0x3E4A60)
-    static let controlBorder = Color(light: 0x7C8696, dark: 0x6A778E)
+    static let bgPage = Dateo.bgPage
+    static let bgSurface = Dateo.bgSurface
+    static let bgSubtle = Dateo.bgSubtle
+    static let bgSunken = Dateo.bgSunken
+    static let bgHover = Dateo.bgHover
+    static let bgSelected = Dateo.bgSelected
+    static let border = Dateo.border
+    static let borderStrong = Dateo.borderStrong
+    static let controlBorder = Dateo.controlBorder
 
     // Text
-    static let fg = Color(light: 0x121823, dark: 0xE8ECF2)
-    static let fgMuted = Color(light: 0x465163, dark: 0xB3BDCB)
-    static let fgSubtle = Color(light: 0x5F6A7B, dark: 0x8D98AA)
+    static let fg = Dateo.fg
+    static let fgMuted = Dateo.fgMuted
+    static let fgSubtle = Dateo.fgSubtle
 
     // Brand
-    static let brand = Color(light: 0x1F5FD1, dark: 0x5C95F2)
-    static let brandHover = Color(light: 0x184EA9, dark: 0x7EABF5)
-    static let brandInk = Color(light: 0xFFFFFF, dark: 0x0A1222)
-    static let brandSoft = Color(light: 0xE5EEFC, dark: 0x18294A)
+    static let brand = Dateo.brand
+    static let brandHover = Dateo.brandHover
+    static let brandInk = Dateo.brandInk
+    static let brandSoft = Dateo.brandSoft
 
     // State
-    static let success = Color(light: 0x1B7A44, dark: 0x4CC27F)
-    static let successSoft = Color(light: 0xE4F4EA, dark: 0x123222)
-    static let warning = Color(light: 0x9A5800, dark: 0xE5A740)
-    static let warningSoft = Color(light: 0xFCF1DD, dark: 0x3A2A10)
-    static let danger = Color(light: 0xC0302A, dark: 0xF2726A)
-    static let dangerSoft = Color(light: 0xFCE9E7, dark: 0x3D1816)
+    static let success = Dateo.success
+    static let successSoft = Dateo.successSoft
+    static let warning = Dateo.warning
+    static let warningSoft = Dateo.warningSoft
+    static let danger = Dateo.danger
+    static let dangerSoft = Dateo.dangerSoft
 
-    // The frame (top bar), dark in both themes
-    static let navBg = Color(light: 0x0F1724, dark: 0x090D15)
-    static let navFg = Color(light: 0xC5CEDB, dark: 0xC5CEDB)
-    static let navFgActive = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+    // The frame (bottom navigation and the More menu), dark in both themes
+    static let navBg = Dateo.navBg
+    static let navFg = Dateo.navFg
+    static let navFgActive = Dateo.navFgActive
+    static let navHover = Dateo.navHover
+    static let navSection = Dateo.navSection
 
-    // Charts: agents use chart-1 … chart-5 as their identity colours everywhere.
-    static let chart: [Color] = [
-        Color(light: 0x1F5FD1, dark: 0x5C95F2), Color(light: 0x0F9384, dark: 0x3CC7B4),
-        Color(light: 0xD17B00, dark: 0xF0A536), Color(light: 0xB83D84, dark: 0xE27AB8),
-        Color(light: 0x5A6FD6, dark: 0x8FA0F0), Color(light: 0x5C8A22, dark: 0x93C45A),
-        Color(light: 0xC4573A, dark: 0xEE8C70), Color(light: 0x7B8798, dark: 0x9AA6B8),
-    ]
-    static let chartGrid = Color(light: 0xE6EAF0, dark: 0x222B3B)
+    // Charts: agents use chart-1 … chart-8 as their identity colours everywhere.
+    static let chart: [Color] = Dateo.chart
+    static let chartGrid = Dateo.chartGrid
 
     /// The agent's identity colour: agent N is `chart-N` (web UI, TUI and tmux do the same).
     static func agentColor(_ agent: String) -> Color {
@@ -77,13 +62,16 @@ enum Theme {
         return ((n - 1) % 8) + 1
     }
 
-    // Radii and spacing (4 px steps)
-    static let radiusSm: CGFloat = 4
-    static let radiusMd: CGFloat = 6
-    static let radiusLg: CGFloat = 10
-    static func space(_ n: Int) -> CGFloat { CGFloat(n) * 4 }
+    // Radii and sizes
+    static let radiusSm = Dateo.radiusSm
+    static let radiusMd = Dateo.radiusMd
+    static let radiusLg = Dateo.radiusLg
     /// Smallest hit area on touch screens (`target-touch`).
-    static let targetTouch: CGFloat = 44
+    static let targetTouch = Dateo.targetTouch
+    /// Smallest list row on touch screens (`row-h-touch`).
+    static let rowHTouch = Dateo.rowHTouch
+    /// StatusBadge height (the guide's literal 22 px; a `badge-h` token is proposed).
+    static let badgeH: CGFloat = 22
 }
 
 // MARK: - Tone (StatusBadge)
@@ -122,36 +110,75 @@ enum Plex {
     static let mono = "IBMPlexMono"
     static let monoMedium = "IBMPlexMono-Medm"
 
-    /// Registers the bundled fonts once, at launch.
+    /// Registers IBM Plex from the DateoTokens package once, at launch.
     static func register() {
-        let files = ["IBMPlexSans-Regular", "IBMPlexSans-Medium", "IBMPlexSans-SemiBold", "IBMPlexMono-Regular", "IBMPlexMono-Medium"]
-        for f in files {
-            guard let url = Bundle.module.url(forResource: f, withExtension: "ttf", subdirectory: "Fonts")
-                ?? Bundle.module.url(forResource: f, withExtension: "ttf") else { continue }
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-        }
+        Dateo.registerFonts()
     }
 
-    static func uiFont(_ name: String, _ size: CGFloat, relativeTo style: UIFont.TextStyle = .body) -> UIFont {
-        let base = UIFont(name: name, size: size) ?? .systemFont(ofSize: size)
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+    /// The Sans face for a CSS weight (400, 500, 600).
+    static func face(_ weight: Int) -> String {
+        weight >= 600 ? semibold : weight >= 500 ? medium : regular
+    }
+
+    /// A dateo text style at another of the three weights (a Panel title is `body` 600,
+    /// a StatusBadge `caption` 500), scaled with Dynamic Type.
+    static func uiFont(_ style: DateoTextStyle, weight: Int? = nil) -> UIFont {
+        guard let weight else { return UIFont.dateo(style) }
+        let base = UIFont(name: face(weight), size: style.size) ?? .systemFont(ofSize: style.size)
+        return UIFontMetrics(forTextStyle: style.uiTextStyleForMetrics).scaledFont(for: base)
+    }
+}
+
+extension DateoTextStyle {
+    var uiTextStyleForMetrics: UIFont.TextStyle {
+        switch textStyle {
+        case .title: return .title1
+        case .title2: return .title2
+        case .title3: return .title3
+        case .headline: return .headline
+        case .subheadline: return .subheadline
+        case .caption: return .caption1
+        default: return .body
+        }
     }
 }
 
 extension Font {
-    /// The dateo text styles, scaled for the phone (touch type is a step larger
-    /// than the desktop console's) and with Dynamic Type.
-    static let pageTitle = Font.custom(Plex.semibold, size: 22, relativeTo: .title2)
-    static let sectionTitle = Font.custom(Plex.semibold, size: 17, relativeTo: .headline)
-    static let objectTitle = Font.custom(Plex.semibold, size: 18, relativeTo: .title3)
-    static let bodyText = Font.custom(Plex.regular, size: 16, relativeTo: .body)
-    static let tableText = Font.custom(Plex.regular, size: 15, relativeTo: .subheadline)
-    static let labelText = Font.custom(Plex.medium, size: 14, relativeTo: .subheadline)
-    static let tableMedium = Font.custom(Plex.medium, size: 15, relativeTo: .subheadline)
-    static let captionText = Font.custom(Plex.regular, size: 13, relativeTo: .caption)
-    static let kpi = Font.custom(Plex.semibold, size: 28, relativeTo: .title)
-    static let data = Font.custom(Plex.mono, size: 13.5, relativeTo: .footnote)
-    static let dataSmall = Font.custom(Plex.mono, size: 12, relativeTo: .caption)
+    /// A dateo text style at one of the three weights, in IBM Plex Sans, scaled with Dynamic Type.
+    static func dateo(_ style: DateoTextStyle, weight: Int) -> Font {
+        .custom(Plex.face(weight), size: style.size, relativeTo: style.textStyle)
+    }
+
+    /// Text inputs: `font-size-input-touch` (16 pt), so typing is never smaller than the label.
+    static let input = Font.custom(Plex.regular, size: Dateo.fontSizeInputTouch, relativeTo: .body)
+    /// Inputs that take a technical value (an address, a token): IBM Plex Mono at 16 pt.
+    static let inputMono = Font.custom(Plex.mono, size: Dateo.fontSizeInputTouch, relativeTo: .body)
+}
+
+extension View {
+    /// A dateo text style at another weight, with its line height.
+    func dateoText(_ style: DateoTextStyle, weight: Int) -> some View {
+        font(.dateo(style, weight: weight)).lineSpacing(max(0, style.lineHeight - style.size))
+    }
+
+    /// A Panel (Card) title: `body` at 600 (Panel card, decided 2026-12-08).
+    func panelTitle() -> some View {
+        dateoText(.body, weight: 600).foregroundStyle(Theme.fg)
+    }
+
+    /// An input's text: 16 pt, Sans or (for technical values) Mono.
+    func inputText(mono: Bool = false) -> some View {
+        font(mono ? .inputMono : .input)
+    }
+}
+
+// MARK: - Motion
+
+enum Motion {
+    /// An ease-ui animation of a token duration, or none under reduced motion.
+    static func ui(_ duration: TimeInterval, reduce: Bool) -> Animation? {
+        reduce ? nil : Dateo.easeUI(duration: duration)
+    }
 }
 
 // MARK: - Appearance of the UIKit parts SwiftUI uses
@@ -160,61 +187,102 @@ enum Appearance {
     static func apply() {
         Plex.register()
 
-        // The top bar is the frame: `nav-bg` in both themes, as on the web.
+        // The top bar (Mobile 3.1): `bg-surface`, a 1 px `border` below, the title in
+        // `section-title` and `fg`; never large titles.
         let bar = UINavigationBarAppearance()
         bar.configureWithOpaqueBackground()
-        bar.backgroundColor = UIColor(Theme.navBg)
-        bar.shadowColor = .clear
-        bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: Plex.uiFont(Plex.semibold, 17, relativeTo: .headline)]
-        bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: Plex.uiFont(Plex.semibold, 28, relativeTo: .largeTitle)]
+        bar.backgroundColor = UIColor(Theme.bgSurface)
+        bar.shadowColor = UIColor(Theme.border)
+        bar.titleTextAttributes = [.foregroundColor: UIColor(Theme.fg), .font: UIFont.dateo(.sectionTitle)]
+        bar.largeTitleTextAttributes = [.foregroundColor: UIColor(Theme.fg), .font: UIFont.dateo(.pageTitle)]
         let button = UIBarButtonItemAppearance()
-        button.normal.titleTextAttributes = [.foregroundColor: UIColor(Theme.navFg), .font: Plex.uiFont(Plex.medium, 16)]
+        button.normal.titleTextAttributes = [.foregroundColor: UIColor(Theme.brand), .font: UIFont.dateo(.label)]
         bar.buttonAppearance = button
         bar.backButtonAppearance = button
         UINavigationBar.appearance().standardAppearance = bar
         UINavigationBar.appearance().scrollEdgeAppearance = bar
         UINavigationBar.appearance().compactAppearance = bar
-        UINavigationBar.appearance().tintColor = UIColor(Theme.navFg)
+        UINavigationBar.appearance().tintColor = UIColor(Theme.brand)
 
-        let tab = UITabBarAppearance()
-        tab.configureWithOpaqueBackground()
-        tab.backgroundColor = UIColor(Theme.bgSurface)
-        for layout in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
-            layout.normal.titleTextAttributes = [.font: Plex.uiFont(Plex.medium, 11), .foregroundColor: UIColor(Theme.fgMuted)]
-            layout.normal.iconColor = UIColor(Theme.fgMuted)
-            layout.selected.titleTextAttributes = [.font: Plex.uiFont(Plex.medium, 11), .foregroundColor: UIColor(Theme.brand)]
-            layout.selected.iconColor = UIColor(Theme.brand)
-            layout.normal.badgeBackgroundColor = UIColor(Theme.warning)
-        }
-        UITabBar.appearance().standardAppearance = tab
-        UITabBar.appearance().scrollEdgeAppearance = tab
-
-        UISegmentedControl.appearance().setTitleTextAttributes([.font: Plex.uiFont(Plex.medium, 14)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont.dateo(.label)], for: .normal)
     }
 }
 
 extension View {
-    /// Every screen: page ground, Plex body text, the brand tint, and the dark
-    /// frame bar with light status bar text.
+    /// Every screen: page ground, Plex body text, the brand tint, and the top bar on
+    /// `bg-surface` with its title inline in `section-title`.
     func dateoScreen() -> some View {
         self
-            .font(.bodyText)
+            .dateoText(.body)
             .foregroundStyle(Theme.fg)
             .tint(Theme.brand)
-            .toolbarBackground(Theme.navBg, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.bgSurface, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
     }
 
     /// A List on the page ground (rows: `.dateoRow()`).
+    /// Plain style: the system's inset-grouped sections take a ~26 pt radius on iOS 26
+    /// that no setting changes; rows run full width on `bg-surface` with `border` lines.
     func dateoList() -> some View {
         self
+            .listStyle(.plain)
+            .listSectionSeparator(.hidden)
             .scrollContentBackground(.hidden)
             .background(Theme.bgPage)
+            .environment(\.defaultMinListRowHeight, Theme.rowHTouch)
     }
 
     /// A list row or section on the working surface.
     func dateoRow() -> some View {
         listRowBackground(Theme.bgSurface)
+            .listRowInsets(EdgeInsets(top: Dateo.space1, leading: Dateo.space4, bottom: Dateo.space1, trailing: Dateo.space4))
+            .listRowSeparatorTint(Theme.border)
+            .listSectionSeparator(.hidden)
+    }
+
+    /// A list section's header: sentence case, full width on the given ground, so a
+    /// pinned header covers the rows under it.
+    func dateoHeader(ground: Color = Theme.bgPage) -> some View {
+        self
+            .textCase(nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Dateo.space4)
+            .padding(.top, Dateo.space4)
+            .padding(.bottom, Dateo.space2)
+            .background(ground)
+            .listRowInsets(EdgeInsets())
+    }
+
+    /// Full-screen phone tasks (a conversation, the terminal, a request) hide the bottom navigation.
+    func hidesBottomNavigation() -> some View {
+        modifier(FullScreenTask())
+    }
+}
+
+private struct FullScreenTask: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var counted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if !counted { counted = true; model.fullScreenTasks += 1 } }
+            .onDisappear { if counted { counted = false; model.fullScreenTasks = max(0, model.fullScreenTasks - 1) } }
+    }
+}
+
+extension ToolbarContent {
+    /// Toolbar items without the iOS 26 glass capsule: icons stand on the top bar.
+    /// Older SDKs (Xcode 16, Swift 6.1) have no glass and no such modifier.
+    @ToolbarContentBuilder func noGlass() -> some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }

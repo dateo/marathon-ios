@@ -8,25 +8,36 @@ struct MCPView: View {
     @State private var error: String?
     @State private var job: HostJob?
     @State private var saving = false
+    @State private var errorTitle = "Not saved."
+    @State private var confirmRemove: RemoveTarget?
+
+    private struct RemoveTarget: Identifiable {
+        var agent: String
+        var name: String
+        var id: String { agent + "/" + name }
+    }
 
     private var canEdit: Bool { data?.worker == true && data?.config != nil && (data?.config?.error ?? "").isEmpty }
 
     var body: some View {
         List {
-            if let error { Banner(tone: .danger, title: "Not saved.", message: error).listRowBackground(Color.clear) }
+            if let error, data != nil { Banner.error(errorTitle, error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden) }
             if let job { JobStatusRow(job: job).dateoRow() }
             if let older = data?.olderRelays, !older.isEmpty {
                 Banner(tone: .warning, title: "\(older.joined(separator: ", ")) cannot report MCP servers yet.",
                        message: "Rebuild the agent image once (More › Containers › Update).")
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let servers = data?.config?.servers {
                 Section {
                     ForEach(servers) { s in
                         Toggle(isOn: Binding(get: { s.enabled }, set: { on in Task { await save(s, enabled: on) } })) {
-                            VStack(alignment: .leading, spacing: Theme.space(1)) {
-                                Text(s.name).font(.tableMedium).foregroundStyle(Theme.fg)
-                                Text(s.description ?? s.target).font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(2)
+                            VStack(alignment: .leading, spacing: Dateo.space1) {
+                                Text(s.name).dateoText(.label).foregroundStyle(Theme.fg)
+                                Group {
+                                    if let d = s.description { Text(d).dateoText(.caption) } else { Text(s.target).dateoText(.data) }
+                                }
+                                .foregroundStyle(Theme.fgSubtle).lineLimit(2)
                                 statusLine(s)
                             }
                         }
@@ -37,7 +48,7 @@ struct MCPView: View {
                     SectionHeader("Stack servers")
                 } footer: {
                     if data?.worker != true {
-                        Text("Switching servers on or off needs the host worker (stackctl serve).").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                        Text("Switching servers on or off needs the stack's host service. Run stackctl serve on the stack's host.").dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                     }
                 }
                 .dateoRow()
@@ -46,27 +57,39 @@ struct MCPView: View {
                 let own = (a.servers ?? []).filter { $0.source != "stack" }
                 if !own.isEmpty || !(a.error ?? "").isEmpty || !(a.syncError ?? "").isEmpty {
                     Section {
-                        if let e = a.error, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
-                        if let e = a.syncError, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.warning) }
+                        if let e = a.error, !e.isEmpty {
+                            Text("The agent's servers could not be read. \(Problem.plain(e))").dateoText(.caption).foregroundStyle(Theme.danger)
+                        }
+                        if let e = a.syncError, !e.isEmpty {
+                            Text("The stack's servers are not in this agent yet. \(Problem.plain(e))").dateoText(.caption).foregroundStyle(Theme.warning)
+                        }
                         ForEach(own, id: \.name) { s in
-                            HStack(spacing: Theme.space(2)) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(s.name).font(.tableText).foregroundStyle(Theme.fg)
+                            HStack(spacing: Dateo.space2) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(s.name).dateoText(.table).foregroundStyle(Theme.fg)
                                     Text([s.source, s.target].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.dataSmall).foregroundStyle(Theme.fgSubtle).lineLimit(1)
+                                        .dateoText(.data).foregroundStyle(Theme.fgSubtle).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
                                 statusBadge(s.status ?? "unknown")
+                                if s.source == "agent" {
+                                    RowMenu(label: "Actions for \(s.name)") {
+                                        Button(role: .destructive) { confirmRemove = RemoveTarget(agent: a.agent, name: s.name) } label: {
+                                            Label("Remove", lucide: .trash2)
+                                        }
+                                    }
+                                }
                             }
                             .swipeActions {
                                 if s.source == "agent" {
-                                    Button(role: .destructive) { Task { await remove(a.agent, s.name) } } label: { Label("Remove", lucide: .trash2) }
+                                    Button { confirmRemove = RemoveTarget(agent: a.agent, name: s.name) } label: { Label("Remove", lucide: .trash2) }
                                         .tint(Theme.danger)
                                 }
                             }
                         }
                     } header: {
-                        HStack(spacing: Theme.space(2)) { AgentChip(agent: a.agent); Text("own servers").font(.labelText).foregroundStyle(Theme.fgMuted).textCase(nil) }
+                        HStack(spacing: Dateo.space2) { AgentChip(agent: a.agent); Text("Own servers").dateoText(.label).foregroundStyle(Theme.fgMuted) }
+                            .dateoHeader()
                     }
                     .dateoRow()
                 }
@@ -74,7 +97,9 @@ struct MCPView: View {
         }
         .dateoList()
         .overlay {
-            if data == nil, error == nil { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) }
+            if data == nil, let error {
+                EmptyState(errorTitle: "The MCP servers could not be loaded", error: error) { await load() }
+            } else if data == nil { LoadingSkeleton() }
             else if data != nil, (data?.config?.servers ?? []).isEmpty, (data?.agents ?? []).isEmpty {
                 EmptyState(icon: .plug, title: "No MCP servers in the list", message: "Add servers in stackctl or on the web; every agent gets them within seconds.")
             }
@@ -82,22 +107,28 @@ struct MCPView: View {
         .navigationTitle("MCP servers")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await check() } } label: { IconView(.refreshCw, size: 20) }.accessibilityLabel("Check now")
-            }
+                Button { Task { await check() } } label: { IconButtonLabel(icon: .refreshCw) }.accessibilityLabel("Check now")
+            }.noGlass()
         }
-        .refreshable { await load() }
+        .confirmationDialog(confirmRemove.map { "Remove \u{201C}\($0.name)\u{201D} from \(model.agentName($0.agent))?" } ?? "",
+                            isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }),
+                            titleVisibility: .visible, presenting: confirmRemove) { t in
+            Button("Remove server", role: .destructive) { Task { await remove(t.agent, t.name) } }
+        } message: { _ in
+            Text("The agent stops using this server. Add it again in the agent to use it again.")
+        }
         .polling(every: 10) { await load() }
         .dateoScreen()
     }
 
     /// One badge per agent for a stack server: its status there.
     @ViewBuilder private func statusLine(_ s: MCPServer) -> some View {
-        FlowLayout(spacing: 4) {
+        FlowLayout(spacing: Dateo.space1) {
             ForEach(data?.agents ?? []) { a in
                 let st = a.servers?.first { $0.name == s.name && $0.source == "stack" }?.status
                     ?? (s.enabled ? "missing" : "off")
-                HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(a.agent)).frame(width: 8, height: 8)
+                HStack(spacing: Dateo.space1) {
+                    AgentMarker(agent: a.agent, look: model.looks[a.agent], size: 10)
                     statusBadge(st)
                 }
                 .accessibilityElement(children: .combine)
@@ -136,6 +167,7 @@ struct MCPView: View {
             error = nil
         } catch {
             if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
+            errorTitle = "The MCP servers could not be updated."
             self.error = error.localizedDescription
         }
     }
@@ -152,6 +184,7 @@ struct MCPView: View {
             job = try await HostJobs.wait(client, j.id, timeout: 60)
             Haptics.success()
         } catch {
+            errorTitle = "Not saved."
             self.error = error.localizedDescription
             Haptics.error()
         }
@@ -163,6 +196,7 @@ struct MCPView: View {
             try await model.client?.post("/api/mcp/check", JSONValue.object([:]))
             Haptics.success()
         } catch {
+            errorTitle = "The servers were not checked."
             self.error = error.localizedDescription
         }
     }
@@ -172,6 +206,7 @@ struct MCPView: View {
             try await model.client?.post("/api/mcp/remove", ["agent": agent, "name": name])
             await load()
         } catch {
+            errorTitle = "The server was not removed."
             self.error = error.localizedDescription
         }
     }

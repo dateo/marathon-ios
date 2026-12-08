@@ -61,11 +61,11 @@ struct TeamsView: View {
         List {
             Section {
                 Text("Agents that work together through phei: they see each other, hand tasks on, and ask the leader first.")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
-            .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
             if let error {
-                Banner(tone: .danger, title: "Teams could not be loaded.", message: error).listRowBackground(Color.clear)
+                Banner.error("Teams could not be loaded.", error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(teams) { t in
                 TeamCard(view: t, agents: agents,
@@ -77,25 +77,27 @@ struct TeamsView: View {
         }
         .dateoList()
         .overlay {
-            if loaded, teams.isEmpty, error == nil {
+            if !loaded, let error {
+                EmptyState(errorTitle: "Teams could not be loaded", error: error) { await load() }
+            } else if loaded, teams.isEmpty, error == nil {
                 EmptyState(icon: .users, title: "No teams", message: "Make one from your agents with New team.") {
                     Button { editing = .new } label: { ButtonLabel("New team", icon: .plus) }
                         .buttonStyle(DateoButtonStyle(role: .primary, fullWidth: false))
                 }
             } else if !loaded {
-                IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted)
+                LoadingSkeleton()
             }
         }
         .navigationTitle("Teams")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { editing = .new } label: { IconView(.plus, size: 20) }.accessibilityLabel("New team")
-            }
+                Button { editing = .new } label: { IconButtonLabel(icon: .plus) }.accessibilityLabel("New team")
+            }.noGlass()
         }
         .sheet(item: $editing) { target in
             TeamForm(target: target, agents: agents.map(\.agent)) { Task { await load() } }
         }
-        .confirmationDialog("Delete team \(deleting?.team.name ?? "")?",
+        .confirmationDialog("Delete team \u{201C}\(deleting?.team.name ?? "")\u{201D}?",
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { t in
             Button("Delete team", role: .destructive) { Task { await delete(t) } }
@@ -142,6 +144,7 @@ private struct TeamCard: View {
     var delete: () -> Void
     var changed: () -> Void
     @State private var error: String?
+    @State private var confirmLeave: TeamView.Team.Member?
 
     private var teamPath: String {
         "/api/phei/teams/\(view.team.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? view.team.id)"
@@ -163,10 +166,10 @@ private struct TeamCard: View {
         let t = view.team
         let members = t.members ?? []
         let acting = members.first { $0.role == "leader" }
-        VStack(alignment: .leading, spacing: Theme.space(2)) {
-            HStack(spacing: Theme.space(2)) {
-                Text(t.name).font(.sectionTitle).foregroundStyle(Theme.fg)
-                StatusBadge(word: view.standing ? "Standing" : "formed by its agents", tone: view.standing ? .info : .neutral)
+        VStack(alignment: .leading, spacing: Dateo.space2) {
+            HStack(spacing: Dateo.space2) {
+                Text(t.name).panelTitle()
+                StatusBadge(word: view.standing ? "Standing" : "Formed by its agents", tone: view.standing ? .info : .neutral)
                 Spacer(minLength: 0)
                 if view.standing {
                     Menu {
@@ -180,36 +183,43 @@ private struct TeamCard: View {
                         }
                         Button(role: .destructive) { delete() } label: { Label("Delete", lucide: .trash2) }
                     } label: {
-                        IconView(.ellipsis, size: 20).frame(width: 36, height: 32).contentShape(Rectangle())
+                        IconButtonLabel(icon: .ellipsis)
                     }
-                    .foregroundStyle(Theme.brand)
+                    .foregroundStyle(Theme.fgMuted)
                     .accessibilityLabel("Actions for team \(t.name)")
                 }
             }
             if view.standing {
-                FlowLayout(spacing: Theme.space(2)) {
-                    Text("Agents:").font(.captionText).foregroundStyle(Theme.fgMuted)
+                FlowLayout(spacing: Dateo.space2) {
+                    Text("Agents:").dateoText(.caption).foregroundStyle(Theme.fgMuted)
                     ForEach(t.agents ?? [], id: \.self) { AgentChip(agent: $0) }
                 }
             }
-            Text(leaderLine(t, acting: acting)).font(.captionText).foregroundStyle(Theme.fgMuted)
+            Text(leaderLine(t, acting: acting)).dateoText(.caption).foregroundStyle(Theme.fgMuted)
             if let s = t.spawn {
                 Text("The leader starts sessions: \(s.mode == "free" ? "without asking" : "after you allow each"), at most \(s.max) at a time")
-                    .font(.captionText).foregroundStyle(Theme.fgMuted)
+                    .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
             if view.openTasks > 0 {
-                Text(view.openTasks == 1 ? "1 open task" : "\(view.openTasks) open tasks").font(.captionText).foregroundStyle(Theme.fgMuted)
+                Text(view.openTasks == 1 ? "1 open task" : "\(view.openTasks) open tasks").dateoText(.caption).foregroundStyle(Theme.fgMuted)
             }
-            if let error { Text(error).font(.captionText).foregroundStyle(Theme.danger) }
+            if let error { Banner(tone: .danger, title: "The team was not changed.", message: error) }
             if members.isEmpty {
-                Text("No session in the team. Start one with New session, Team.").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                Text("No session in the team. Start one with New session, Team.").dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             } else {
                 VStack(spacing: 0) {
                     ForEach(members, id: \.sessionId) { m in memberRow(m) }
                 }
             }
         }
-        .padding(.vertical, Theme.space(1))
+        .padding(.vertical, Dateo.space1)
+        .confirmationDialog("Take \(confirmLeave.map { model.agentName($0.agent) } ?? "the session") out of \u{201C}\(t.name)\u{201D}?",
+                            isPresented: Binding(get: { confirmLeave != nil }, set: { if !$0 { confirmLeave = nil } }),
+                            titleVisibility: .visible, presenting: confirmLeave) { m in
+            Button("Leave team", role: .destructive) { Task { await leave(m) } }
+        } message: { _ in
+            Text("The session leaves the team and is told. It keeps working on its own.")
+        }
     }
 
     private func leaderLine(_ t: TeamView.Team, acting: TeamView.Team.Member?) -> String {
@@ -221,27 +231,30 @@ private struct TeamCard: View {
     private func memberRow(_ m: TeamView.Team.Member) -> some View {
         let peer = view.peers?.first { $0.sessionId == m.sessionId }
         let task = view.spawnedTask(m.sessionId)
-        return HStack(alignment: .top, spacing: Theme.space(2)) {
+        return HStack(alignment: .top, spacing: Dateo.space2) {
             AgentChip(agent: m.agent)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Theme.space(1)) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Dateo.space1) {
                     StatusBadge(word: m.role, tone: m.role == "leader" ? .success : .neutral)
                     if task != nil { StatusBadge(word: "spawned", tone: .info) }
-                    if let st = peer?.info?.state, !st.isEmpty { Text(st).font(.captionText).foregroundStyle(Theme.fgSubtle) }
+                    if let st = peer?.info?.state, !st.isEmpty { Text(st).dateoText(.caption).foregroundStyle(Theme.fgSubtle) }
                 }
-                if let title = task?.title, !title.isEmpty { Text(title).font(.captionText).foregroundStyle(Theme.fgMuted).lineLimit(2) }
-                if let run = peer?.run?.title, !run.isEmpty { Text(run).font(.captionText).foregroundStyle(Theme.fgMuted).lineLimit(2) }
+                if let title = task?.title, !title.isEmpty { Text(title).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2) }
+                if let run = peer?.run?.title, !run.isEmpty { Text(run).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2) }
             }
             Spacer(minLength: 0)
             if view.standing {
-                Button { Task { await leave(m) } } label: { Text("Leave").font(.captionText) }
+                Button { confirmLeave = m } label: {
+                    Text("Leave").dateoText(.label)
+                        .frame(minWidth: Theme.targetTouch, minHeight: Theme.targetTouch)
+                        .contentShape(Rectangle())
+                }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.danger)
-                    .frame(minHeight: 32)
                     .accessibilityLabel("Leave team \(view.team.name)")
             }
         }
-        .padding(.vertical, Theme.space(1))
+        .padding(.vertical, Dateo.space1)
     }
 
     private func add(_ s: SessionActivity) async {
@@ -264,7 +277,7 @@ private struct TeamCard: View {
             error = nil
             Haptics.success()
         } catch {
-            self.error = error.localizedDescription
+            self.error = Problem.sentence(error.localizedDescription)
             Haptics.error()
         }
         changed()
@@ -306,7 +319,7 @@ private struct TeamForm: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("shop", text: $name).textInputAutocapitalization(.never).font(.bodyText)
+                    TextField("Shop…", text: $name).textInputAutocapitalization(.never).inputText()
                 } header: { SectionHeader("Name") }
                 .dateoRow()
                 Section {
@@ -338,17 +351,14 @@ private struct TeamForm: View {
                 .dateoRow()
                 if editing != nil {
                     Section {
-                        Picker("", selection: $spawnMode) {
-                            Text("Ask me first").tag("ask")
-                            Text("Without asking").tag("free")
-                        }
-                        .pickerStyle(.segmented)
-                        Stepper("At most \(spawnMax) at a time", value: $spawnMax, in: 1...20).font(.tableText)
+                        Segmented(label: "How the leader starts sessions", selection: $spawnMode,
+                                  options: [("ask", "Ask me first"), ("free", "Without asking")])
+                        Stepper("At most \(spawnMax) at a time", value: $spawnMax, in: 1...20).dateoText(.table)
                     } header: { SectionHeader("The leader starts sessions on the team's agents") }
                     .dateoRow()
                 }
                 if let error {
-                    Section { Text(error).font(.captionText).foregroundStyle(Theme.danger) }.dateoRow()
+                    Section { Banner(tone: .danger, title: "The team was not saved.", message: error) }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -356,12 +366,12 @@ private struct TeamForm: View {
             .navigationTitle(editing.map { "Edit \($0.team.name)" } ?? "New team")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.font(.labelText) }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.dateoText(.label) }.noGlass()
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editing == nil ? "Create team" : "Save") { Task { await save() } }
-                        .font(.labelText)
+                        .dateoText(.label)
                         .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || picked.isEmpty)
-                }
+                }.noGlass()
             }
             .dateoScreen()
             .onAppear {

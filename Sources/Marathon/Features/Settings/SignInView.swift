@@ -16,6 +16,8 @@ struct SignInView: View {
     @State private var baseURL: URL?
     @State private var busy: String?
     @State private var error: String?
+    /// Why Continue or Sign in did nothing yet (an empty field).
+    @State private var fieldHint: String?
     @State private var scanning = false
     /// The scan was started by Sign in with SSO.
     @State private var scanForSSO = false
@@ -27,10 +29,10 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 0) {
                 brandBand
-                VStack(alignment: .leading, spacing: Theme.space(4)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Sign in").font(.custom(Plex.semibold, size: 24, relativeTo: .title)).foregroundStyle(Theme.fg)
-                        Text(node.map { "to \($0.name)" } ?? "to your stack").font(.bodyText).foregroundStyle(Theme.fgMuted)
+                VStack(alignment: .leading, spacing: Dateo.space4) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Sign in").dateoText(.pageTitle).foregroundStyle(Theme.fg)
+                        Text(node.map { "to \($0.name)" } ?? "to your stack").dateoText(.body).foregroundStyle(Theme.fgMuted)
                     }
                     if let reason = model.signInReason, error == nil {
                         Banner(tone: .warning, title: reason)
@@ -41,14 +43,14 @@ struct SignInView: View {
                     if node == nil { stackStep } else { methodStep }
                 }
                 .frame(maxWidth: 380, alignment: .leading)
-                .padding(.horizontal, Theme.space(6))
-                .padding(.vertical, Theme.space(8))
+                .padding(.horizontal, Dateo.space6)
+                .padding(.vertical, Dateo.space8)
                 footer
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.bgSurface)
-        .font(.bodyText)
+        .dateoText(.body)
         .tint(Theme.brand)
         // The stack signed in to last: ask it again how it signs in, so the
         // sign-in methods (SSO first) are the first thing shown.
@@ -80,8 +82,8 @@ struct SignInView: View {
         ZStack(alignment: .bottomLeading) {
             Theme.navBg.ignoresSafeArea(edges: .top)
             MarathonMark(kind: .wordmarkByDateo, height: 40, onDark: true)
-                .padding(.horizontal, Theme.space(6))
-                .padding(.bottom, Theme.space(5))
+                .padding(.horizontal, Dateo.space6)
+                .padding(.bottom, Dateo.space5)
         }
         .frame(height: 96)
     }
@@ -107,13 +109,13 @@ struct SignInView: View {
         } label: { ButtonLabel("Paste sign-in link", icon: .clipboardPaste) }
             .buttonStyle(.standard)
         Text("In stackctl, press W on the Inbox tab: it shows the code and the link.")
-            .font(.captionText).foregroundStyle(Theme.fgSubtle)
+            .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
 
-        divider("or enter the address")
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Stack address").font(.labelText).foregroundStyle(Theme.fg)
+        divider("Or enter the address")
+        VStack(alignment: .leading, spacing: Dateo.space1) {
+            Text("Stack address").dateoText(.label).foregroundStyle(Theme.fg)
             TextField("http://10.8.0.2:8791…", text: $address)
-                .font(.data)
+                .inputText(mono: true)
                 .keyboardType(.URL).textContentType(.URL)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($focus, equals: .address)
@@ -121,18 +123,31 @@ struct SignInView: View {
                 .onSubmit { Task { await connect(link: address) } }
                 .inputStyle()
         }
-        Button { Task { await connect(link: address) } } label: { ButtonLabel("Continue", busy: busy == "connect") }
+        if focus == .address || focus == nil, let fieldHint, node == nil {
+            Text(fieldHint).dateoText(.caption).foregroundStyle(Theme.danger)
+        }
+        // Continue stays enabled: with an empty field it says why (Mobile 4.4).
+        Button {
+            if address.trimmingCharacters(in: .whitespaces).isEmpty {
+                fieldHint = "Enter the stack's address first, or scan its sign-in code."
+                focus = .address
+            } else {
+                fieldHint = nil
+                Task { await connect(link: address) }
+            }
+        } label: { ButtonLabel("Continue", busy: busy == "connect") }
             .buttonStyle(.standard)
-            .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || busy != nil)
-        Text("The stack speaks plain HTTP: reach it over a VPN such as WireGuard, and add this phone's address to BROKER_ALLOW.")
-            .font(.captionText).foregroundStyle(Theme.fgSubtle)
+            .disabled(busy != nil)
+        // The setting's name stays in this help text: the stack's owner looks for it there.
+        Text("The stack speaks plain HTTP: reach it over a VPN such as WireGuard. The stack's owner allows this phone's address in the BROKER_ALLOW setting.")
+            .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
 
-        divider("no stack yet")
+        divider("No stack yet")
         Button { Task { await tryDemo() } } label: { ButtonLabel("Try the demo", icon: .play, busy: busy == "demo") }
             .buttonStyle(.standard)
             .disabled(busy != nil)
         Text("Sample agents, requests and conversations on this phone only; nothing connects anywhere.")
-            .font(.captionText).foregroundStyle(Theme.fgSubtle)
+            .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
     }
 
     /// Step 2: single sign-on first, then the inbox token.
@@ -145,15 +160,15 @@ struct SignInView: View {
                     .disabled(busy != nil)
             } else {
                 Banner(tone: .warning, title: "This stack cannot sign in apps through SSO yet.",
-                       message: "Update the stack's session broker; until then sign in on the web, or with the inbox token if the stack allows it.")
+                       message: "Update the stack; until then sign in on the web, or with the inbox token if the stack allows it.")
             }
         }
         if n.tokenSignIn != false {
-            if n.sso == true { divider("or with the inbox token") }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Inbox token").font(.labelText).foregroundStyle(Theme.fg)
-                SecureField("BROKER_TOKEN from the stack's .env…", text: $token)
-                    .font(.data)
+            if n.sso == true { divider("Or with the inbox token") }
+            VStack(alignment: .leading, spacing: Dateo.space1) {
+                Text("Inbox token").dateoText(.label).foregroundStyle(Theme.fg)
+                SecureField("Inbox token…", text: $token)
+                    .inputText(mono: true)
                     .textContentType(.password)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focus, equals: .token)
@@ -161,9 +176,23 @@ struct SignInView: View {
                     .onSubmit { Task { await signInToken() } }
                     .inputStyle()
             }
-            Button { Task { await signInToken() } } label: { ButtonLabel("Sign in", busy: busy == "token") }
+            // The stack's owner finds the token as BROKER_TOKEN in the stack's settings.
+            Text("The stack's owner gives you the inbox token (the BROKER_TOKEN setting).")
+                .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
+            if let fieldHint, node != nil {
+                Text(fieldHint).dateoText(.caption).foregroundStyle(Theme.danger)
+            }
+            Button {
+                if token.isEmpty {
+                    fieldHint = "Enter the inbox token first."
+                    focus = .token
+                } else {
+                    fieldHint = nil
+                    Task { await signInToken() }
+                }
+            } label: { ButtonLabel("Sign in", busy: busy == "token") }
                 .buttonStyle(DateoButtonStyle(role: n.sso == true && n.ssoApp == true ? .standard : .primary))
-                .disabled(token.isEmpty || busy != nil)
+                .disabled(busy != nil)
         } else if n.sso != true {
             Banner(tone: .danger, title: "This stack offers no sign-in the app can use.",
                    message: "Ask its owner to set up single sign-on or allow the inbox token.")
@@ -174,26 +203,26 @@ struct SignInView: View {
             token = ""
             error = nil
         }
-        .font(.labelText)
+        .dateoText(.label)
         .foregroundStyle(Theme.brand)
         .frame(minHeight: Theme.targetTouch)
     }
 
     @ViewBuilder private var footer: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: Dateo.space1) {
             if let baseURL {
-                Text(baseURL.absoluteString).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                Text(baseURL.absoluteString).dateoText(.data).foregroundStyle(Theme.fgSubtle)
             }
             Text("marathon \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                .font(.captionText).foregroundStyle(Theme.fgSubtle)
+                .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
         }
-        .padding(.bottom, Theme.space(6))
+        .padding(.bottom, Dateo.space6)
     }
 
     private func divider(_ text: String) -> some View {
-        HStack(spacing: Theme.space(3)) {
+        HStack(spacing: Dateo.space3) {
             Rectangle().fill(Theme.border).frame(height: 1)
-            Text(text).font(.captionText).foregroundStyle(Theme.fgSubtle).fixedSize()
+            Text(text).dateoText(.caption).foregroundStyle(Theme.fgSubtle).fixedSize()
             Rectangle().fill(Theme.border).frame(height: 1)
         }
         .accessibilityHidden(true)
@@ -248,7 +277,7 @@ struct SignInView: View {
             try await model.signIn(.demo)
             Haptics.success()
         } catch {
-            self.error = error.localizedDescription
+            self.error = "The demo did not start. " + Problem.plain(error.localizedDescription) + " Try again."
         }
     }
 
@@ -261,10 +290,10 @@ struct SignInView: View {
             try await model.signIn(BrokerConfig(baseURL: baseURL, token: token, method: .token))
             Haptics.success()
         } catch let e as BrokerError where e.isUnauthorized {
-            error = "This token does not match the stack's BROKER_TOKEN. Copy the sign-in link again in stackctl, or scan its code."
+            error = "This token does not match the stack's inbox token. Copy the sign-in link again in stackctl, or scan its code."
             Haptics.error()
         } catch {
-            self.error = error.localizedDescription
+            self.error = "Not signed in. " + Problem.plain(error.localizedDescription) + " Check that this phone reaches the stack, then sign in again."
             Haptics.error()
         }
     }
@@ -281,7 +310,7 @@ struct SignInView: View {
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
             // Closed the sheet: nothing to report.
         } catch {
-            self.error = error.localizedDescription
+            self.error = "Not signed in with single sign-on. " + Problem.plain(error.localizedDescription) + " Try again, or sign in with the inbox token."
             Haptics.error()
         }
     }
@@ -291,7 +320,7 @@ extension View {
     /// A text input: `bg-surface`, `control-border`, `radius-md`, 44 pt on touch.
     func inputStyle() -> some View {
         self
-            .padding(.horizontal, Theme.space(3))
+            .padding(.horizontal, Dateo.space3)
             .frame(minHeight: Theme.targetTouch)
             .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.controlBorder, lineWidth: 1))

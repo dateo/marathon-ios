@@ -6,6 +6,7 @@ struct ContainersView: View {
     @Environment(AppModel.self) private var model
     @State private var data: ContainersResponse?
     @State private var error: String?
+    @State private var errorTitle = "The containers could not be loaded."
     @State private var openJob: String?
     @State private var confirm: Confirm?
 
@@ -22,35 +23,38 @@ struct ContainersView: View {
     var body: some View {
         List {
             if data != nil, !connected {
-                Banner(tone: .warning, title: "No host worker is connected.",
-                       message: "Run stackctl serve on the host (or open stackctl) to see and change the containers.")
-                    .listRowBackground(Color.clear)
+                Banner(tone: .warning, title: "The stack's host service is not running.",
+                       message: "Run stackctl serve on the stack's host (or open stackctl) to see and change the containers.")
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             if let error {
-                Banner(tone: .danger, title: "The operation was not started.", message: error).listRowBackground(Color.clear)
+                Banner.error(errorTitle, error) { await load() }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             Section {
                 LocalModelCard()
             }
-            .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets())
             if let r = report {
                 Section {
-                    LabeledContent { Text(r.host ?? "—").font(.data) } label: { Text("Host").font(.labelText) }
+                    LabeledContent { Text(r.host ?? "—").dateoText(.data) } label: { Text("Host").dateoText(.label) }
                     if let c = r.cli {
                         LabeledContent {
-                            Text([c.installed, c.latest.map { "latest \($0)" }].compactMap { $0 }.joined(separator: " · ")).font(.data)
-                        } label: { Text("Agent CLI").font(.labelText) }
+                            Text([c.installed, c.latest.map { "latest \($0)" }].compactMap { $0 }.joined(separator: " · ")).dateoText(.data)
+                        } label: { Text("Agent CLI").dateoText(.label) }
                     }
                     LabeledContent {
-                        Text(r.checking == true ? "Checking…" : Format.relative(r.checkedAt)).font(.tableText)
-                    } label: { Text("Checked").font(.labelText) }
-                    if let e = r.error, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+                        Text(r.checking == true ? "Checking…" : Format.relative(r.checkedAt)).dateoText(.table)
+                    } label: { Text("Checked").dateoText(.label) }
+                    if let e = r.error, !e.isEmpty { Text("The last check failed. \(Problem.plain(e))").dateoText(.caption).foregroundStyle(Theme.danger) }
                 }
                 .dateoRow()
                 Section {
                     ForEach(r.services ?? []) { s in
-                        ServiceRow(service: s)
+                        HStack(spacing: Dateo.space2) {
+                            ServiceRow(service: s)
+                            RowMenu(label: "Actions for \(s.name)") { serviceMenu(s) }
+                        }
                             .contextMenu { serviceMenu(s) }
                             .swipeActions {
                                 Button { ask("Restart \(s.name)?", "Restart \(s.name)", ["action": "restart", "service": .string(s.name)]) } label: {
@@ -79,9 +83,11 @@ struct ContainersView: View {
         }
         .dateoList()
         .overlay {
-            if data == nil, error == nil { IconView(.loaderCircle, size: 24, spinning: true).foregroundStyle(Theme.fgMuted) }
+            if data == nil, let error {
+                EmptyState(errorTitle: "The containers could not be loaded", error: error) { await load() }
+            } else if data == nil { LoadingSkeleton() }
             else if data != nil, report == nil {
-                EmptyState(icon: .server, title: "No host worker yet", message: "Run stackctl serve on the host; the containers appear within seconds.")
+                EmptyState(icon: .server, title: "No containers to show yet", message: "Run stackctl serve on the stack's host; the containers appear within seconds.")
             }
         }
         .navigationTitle("Containers")
@@ -98,10 +104,10 @@ struct ContainersView: View {
                     Button { ask("Apply the configuration?", "Apply configuration", ["action": "apply", "service": ""]) } label: {
                         Label("Apply configuration", lucide: .settings2)
                     }
-                } label: { IconView(.ellipsis, size: 20) }
+                } label: { IconButtonLabel(icon: .ellipsis) }
                 .disabled(!connected)
                 .accessibilityLabel("Stack operations")
-            }
+            }.noGlass()
         }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                             titleVisibility: .visible, presenting: confirm) { c in
@@ -129,6 +135,7 @@ struct ContainersView: View {
             error = nil
         } catch {
             if (error as? BrokerError)?.isUnauthorized == true { model.sessionEnded(); return }
+            errorTitle = "The containers could not be loaded."
             self.error = error.localizedDescription
         }
     }
@@ -140,6 +147,7 @@ struct ContainersView: View {
             openJob = j.id
             await load()
         } catch {
+            errorTitle = "The operation was not started."
             self.error = error.localizedDescription
             Haptics.error()
         }
@@ -150,25 +158,25 @@ struct ServiceRow: View {
     var service: Service
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space(1) + 2) {
-            HStack(spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space2) {
+            HStack(spacing: Dateo.space2) {
                 if service.agent == true { AgentChip(agent: service.name) } else {
                     IconView(.container, size: 16).foregroundStyle(Theme.fgMuted)
-                    Text(service.name).font(.tableMedium).foregroundStyle(Theme.fg)
+                    Text(service.name).dateoText(.label).foregroundStyle(Theme.fg)
                 }
                 Spacer(minLength: 0)
                 badge(service.state)
             }
-            FlowLayout(spacing: Theme.space(1) + 2) {
+            FlowLayout(spacing: Dateo.space2) {
                 badge(service.imageState)
                 if service.config?.word != "—" { badge(service.config) }
                 if service.orphan == true { StatusBadge(word: "Not in compose", tone: .neutral) }
             }
-            if let s = service.status, !s.isEmpty { Text(s).font(.captionText).foregroundStyle(Theme.fgSubtle) }
-            ForEach(service.notes ?? [], id: \.self) { Text($0).font(.captionText).foregroundStyle(Theme.fgMuted) }
-            if let e = service.checkError, !e.isEmpty { Text(e).font(.captionText).foregroundStyle(Theme.danger) }
+            if let s = service.status, !s.isEmpty { Text(s).dateoText(.caption).foregroundStyle(Theme.fgSubtle) }
+            ForEach(service.notes ?? [], id: \.self) { Text($0).dateoText(.caption).foregroundStyle(Theme.fgMuted) }
+            if let e = service.checkError, !e.isEmpty { Text(e).dateoText(.caption).foregroundStyle(Theme.danger) }
         }
-        .padding(.vertical, Theme.space(1))
+        .padding(.vertical, Dateo.space1)
     }
 
     @ViewBuilder private func badge(_ b: HostBadge?) -> some View {

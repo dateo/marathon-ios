@@ -8,17 +8,17 @@ struct LicencesView: View {
         List {
             Section {
                 NavigationLink { LicenceText(title: "marathon for iOS", file: "LICENSE", ext: "txt") } label: {
-                    Text("marathon for iOS").font(.bodyText)
+                    Text("marathon for iOS").dateoText(.body)
                 }
                 NavigationLink { LicenceText(title: "Notice", file: "NOTICE", ext: "txt") } label: {
-                    Text("Notice").font(.bodyText)
+                    Text("Notice").dateoText(.body)
                 }
                 NavigationLink { LicenceText(title: "Third-party notices", file: "THIRD-PARTY-NOTICES", ext: "md") } label: {
-                    Text("Third-party notices").font(.bodyText)
+                    Text("Third-party notices").dateoText(.body)
                 }
             } footer: {
                 Text("The app's licence (Apache-2.0) and notice, and the licences of the fonts, icons and terminal it includes. The source code is at github.com/dateo/marathon-ios.")
-                    .font(.captionText).foregroundStyle(Theme.fgSubtle)
+                    .dateoText(.caption).foregroundStyle(Theme.fgSubtle)
             }
             .dateoRow()
         }
@@ -37,10 +37,10 @@ private struct LicenceText: View {
     var body: some View {
         ScrollView {
             Text(Self.load(file, ext))
-                .font(.dataSmall)
+                .dateoText(.data)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Theme.space(4))
+                .padding(Dateo.space4)
         }
         .background(Theme.bgPage)
         .navigationTitle(title)

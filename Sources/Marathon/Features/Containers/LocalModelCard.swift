@@ -23,34 +23,34 @@ struct LocalModelCard: View {
         let inUse = s["model"]?.string ?? ""
         let stale = s["stale"]?.bool == true
         return Card {
-            HStack(spacing: Theme.space(2)) {
+            HStack(spacing: Dateo.space2) {
                 IconView(.cpu, size: 16).foregroundStyle(Theme.fgMuted)
-                Text("Local model").font(.sectionTitle)
+                Text("Local model").panelTitle()
             }
             Text("The model of the local agents, served by our vLLM through the broker.")
-                .font(.captionText).foregroundStyle(Theme.fgMuted)
+                .dateoText(.caption).foregroundStyle(Theme.fgMuted)
             if stale {
                 Text("The chosen model is no longer served; local agents use \(inUse) until you choose.")
-                    .font(.captionText).foregroundStyle(Theme.warning)
+                    .dateoText(.caption).foregroundStyle(Theme.warning)
             }
             if let e = s["error"]?.string, !e.isEmpty {
-                Text("The model server did not answer: \(e)").font(.captionText).foregroundStyle(Theme.danger)
+                Text("The model server did not answer: \(e)").dateoText(.caption).foregroundStyle(Theme.danger)
             }
-            if let error { Text(error).font(.captionText).foregroundStyle(Theme.danger) }
+            if let error { Text(Problem.sentence(error)).dateoText(.caption).foregroundStyle(Theme.danger) }
             ForEach(Array(models.enumerated()), id: \.offset) { _, m in
                 let id = m["id"]?.string ?? ""
                 let selected = !stale && id == inUse
                 Button { Task { await choose(id) } } label: {
-                    HStack(spacing: Theme.space(3)) {
+                    HStack(spacing: Dateo.space3) {
                         ZStack {
                             Circle().stroke(selected ? Theme.brand : Theme.controlBorder, lineWidth: 1.5)
-                            if selected { Circle().fill(Theme.brand).padding(5) }
+                            if selected { Circle().fill(Theme.brand).padding(Dateo.space1) }
                         }
                         .frame(width: 20, height: 20)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(id).font(.data).foregroundStyle(Theme.fg).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(id).dateoText(.data).foregroundStyle(Theme.fg).lineLimit(1)
                             if let n = m["maxModelLen"]?.double {
-                                Text("\(Format.number(n)) tokens").font(.captionText).foregroundStyle(Theme.fgSubtle)
+                                Text("\(Format.number(n)) tokens").dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                             }
                         }
                         Spacer(minLength: 0)

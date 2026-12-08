@@ -14,14 +14,14 @@ struct MarkdownText: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space(2)) {
+        VStack(alignment: .leading, spacing: Dateo.space2) {
             ForEach(Array(Self.blocks(source).enumerated()), id: \.offset) { _, b in
                 switch b {
                 case .paragraph(let s):
-                    Text(Self.inline(s)).font(.bodyText).foregroundStyle(Theme.fg)
+                    Text(Self.inline(s)).dateoText(.body).foregroundStyle(Theme.fg)
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 case .heading(let level, let s):
-                    Text(Self.inline(s)).font(level <= 2 ? .sectionTitle : .labelText).foregroundStyle(Theme.fg)
+                    Text(Self.inline(s)).dateoText(level <= 2 ? .sectionTitle : .label).foregroundStyle(Theme.fg)
                 case .code(let lang, let s):
                     CodeBlock(code: s, language: lang)
                 }
@@ -37,7 +37,7 @@ struct MarkdownText: View {
         // Inline code in Plex Mono on the sunken ground.
         typealias UI = AttributeScopes.SwiftUIAttributes
         for run in a.runs where run.inlinePresentationIntent?.contains(.code) == true {
-            a[run.range][UI.FontAttribute.self] = Font.data
+            a[run.range][UI.FontAttribute.self] = Font.dateo(.data)
             a[run.range][UI.BackgroundColorAttribute.self] = Theme.bgSunken
         }
         for run in a.runs where run.link != nil {
@@ -110,30 +110,31 @@ struct CodeBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(language.isEmpty ? "code" : language).font(.dataSmall).foregroundStyle(Theme.fgSubtle)
+                Text(language.isEmpty ? "Code" : Format.sentence(language)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                 Spacer()
                 Button {
                     UIPasteboard.general.string = code
                     copied = true
                     Haptics.selection()
                 } label: {
-                    HStack(spacing: 4) {
-                        IconView(copied ? .check : .copy, size: 14)
-                        Text(copied ? "Copied" : "Copy").font(.captionText)
+                    HStack(spacing: Dateo.space1) {
+                        IconView(copied ? .check : .copy, size: 16)
+                        Text(copied ? "Copied" : "Copy").dateoText(.label)
                     }
-                    .frame(minHeight: 32)
+                    .frame(minWidth: Theme.targetTouch, minHeight: Theme.targetTouch)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.fgMuted)
             }
-            .padding(.horizontal, Theme.space(3))
+            .padding(.horizontal, Dateo.space3)
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(code)
-                    .font(.data)
+                    .dateoText(.data)
                     .foregroundStyle(Theme.fg)
                     .textSelection(.enabled)
-                    .padding(.horizontal, Theme.space(3))
-                    .padding(.bottom, Theme.space(3))
+                    .padding(.horizontal, Dateo.space3)
+                    .padding(.bottom, Dateo.space3)
             }
         }
         .background(Theme.bgSunken, in: RoundedRectangle(cornerRadius: Theme.radiusMd))

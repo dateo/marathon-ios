@@ -14,14 +14,19 @@ let package = Package(
         // releases choose their sources with `#if os(Linux)` in the manifest, which
         // drops the iOS view when xtool builds on Linux.
         .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.2.5"),
+        // The dateo Design System tokens and IBM Plex (generated from the guide's tokens.json).
+        .package(path: "Vendor/DateoTokens"), // dateo/ui v0.1.2, Vendor/update-dateo-tokens.sh
     ],
     targets: [
         .target(
             name: "Marathon",
-            dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
-            // IBM Plex Sans and Mono (SIL OFL 1.1), the dateo Design System's typefaces,
-            // and copies of LICENSE, NOTICE and THIRD-PARTY-NOTICES.md for Settings › Licences.
-            resources: [.copy("Resources/Fonts"), .copy("Resources/Licences")],
+            dependencies: [
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
+                .product(name: "DateoTokens", package: "DateoTokens"),
+            ],
+            // Copies of LICENSE, NOTICE and THIRD-PARTY-NOTICES.md for Settings › Licences.
+            // IBM Plex (SIL OFL 1.1) comes with the DateoTokens package.
+            resources: [.copy("Resources/Licences")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

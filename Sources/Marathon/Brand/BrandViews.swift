@@ -1,3 +1,4 @@
+import DateoTokens
 import SwiftUI
 import UIKit
 
@@ -19,13 +20,18 @@ struct IconView: View {
     var icon: Lucide
     var size: CGFloat = 16
     var spinning = false
+    /// A busy spinner shows only after 300 ms (LoadingStates); a state icon at once.
+    var delayed = false
     @State private var angle: Double = 0
+    @State private var visible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ icon: Lucide, size: CGFloat = 16, spinning: Bool = false) {
+    init(_ icon: Lucide, size: CGFloat = 16, spinning: Bool = false, delayed: Bool = false) {
         self.icon = icon
         self.size = size
         self.spinning = spinning
+        self.delayed = delayed
+        _visible = State(initialValue: !delayed)
     }
 
     var body: some View {
@@ -33,9 +39,15 @@ struct IconView: View {
             .stroke(style: StrokeStyle(lineWidth: 2 * size / 24, lineCap: .round, lineJoin: .round))
             .frame(width: size, height: size)
             .rotationEffect(.degrees(angle))
-            .onAppear {
+            .opacity(visible ? 1 : 0)
+            .task {
+                if delayed {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    visible = true
+                }
+                // The spinner turns once per 0.9 s; under reduced motion it stays still.
                 guard spinning, !reduceMotion else { return }
-                withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { angle = 360 }
+                withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { angle = 360 }
             }
             .accessibilityHidden(true)
     }
@@ -44,9 +56,9 @@ struct IconView: View {
 extension Lucide {
     private static var cache: [String: UIImage] = [:]
 
-    /// The icon as a template image, for the places that only take images
-    /// (tab bar, menus, swipe actions, labels).
-    func uiImage(size: CGFloat = 22) -> UIImage {
+    /// The icon as a template image, for the places that only take images: 16 in
+    /// menus and swipe actions, 20 in lists (Iconography sizes).
+    func uiImage(size: CGFloat = 20) -> UIImage {
         let key = "\(rawValue)@\(size)"
         if let img = Self.cache[key] { return img }
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
@@ -65,13 +77,14 @@ extension Lucide {
         return img
     }
 
-    var image: Image { Image(uiImage: uiImage()) }
+    /// A menu's 16 pt icon.
+    var menuImage: Image { Image(uiImage: uiImage(size: 16)) }
 }
 
 extension Label where Title == Text, Icon == Image {
-    /// A label with a Lucide icon (for menus, swipe actions, tab items).
+    /// A label with a 16 pt Lucide icon, for menus and swipe actions.
     init(_ title: String, lucide: Lucide) {
-        self.init { Text(title) } icon: { lucide.image }
+        self.init { Text(title) } icon: { lucide.menuImage }
     }
 }
 
@@ -102,9 +115,9 @@ struct MarathonMark: View {
 
     private func color(_ part: MarathonMarkPart, dark: Bool) -> Color {
         switch part {
-        case .m: return dark ? Color(uiColor: UIColor(hex: 0x5C95F2)) : Color(uiColor: UIColor(hex: 0x1F5FD1))
-        case .word: return dark ? Color(uiColor: UIColor(hex: 0xE8ECF2)) : Color(uiColor: UIColor(hex: 0x121823))
-        case .endorsement: return dark ? Color(uiColor: UIColor(hex: 0xB3BDCB)) : Color(uiColor: UIColor(hex: 0x465163))
+        case .m: return Dateo.Value.brand.color(dark: dark)
+        case .word: return Dateo.Value.fg.color(dark: dark)
+        case .endorsement: return Dateo.Value.fgMuted.color(dark: dark)
         }
     }
 }
@@ -127,9 +140,9 @@ struct AgentChip: View {
     var body: some View {
         let look = AppModel.shared.looks[agent]
         let name = AppModel.shared.agentName(agent)
-        HStack(spacing: 6) {
+        HStack(spacing: Dateo.space2) {
             AgentMarker(agent: agent, look: look, size: 10)
-            Text(name).font(.labelText).foregroundStyle(Theme.fg)
+            Text(name).dateoText(.label).foregroundStyle(Theme.fg)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name == agent ? agent : "\(name), \(agent)")
@@ -147,7 +160,7 @@ struct AgentMarker: View {
         if let icon = look?.brandIcon {
             AgentBrandIconView(icon: icon, size: size + 6)
         } else {
-            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: size, height: size)
+            RoundedRectangle(cornerRadius: Theme.radiusSm).fill(Theme.agentColor(agent)).frame(width: size, height: size)
         }
     }
 }
@@ -173,7 +186,7 @@ struct AgentBrandIconView: View {
     /// to Theme colours, like the terminal). A logo without a colour follows the text.
     private var colour: Color {
         guard let hex = icon.hexColour, let v = UInt32(hex.dropFirst(), radix: 16) else { return Theme.fg }
-        return Color(uiColor: UIColor(hex: v))
+        return Color(uiColor: UIColor(dateoHex: v))
     }
 }
 

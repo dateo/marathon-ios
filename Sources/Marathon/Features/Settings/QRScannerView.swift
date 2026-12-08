@@ -22,7 +22,7 @@ struct QRScannerView: UIViewControllerRepresentable {
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            view.backgroundColor = .black
+            view.backgroundColor = Dateo.Value.navBg.uiColor(dark: true)
             guard let device = AVCaptureDevice.default(for: .video),
                   let input = try? AVCaptureDeviceInput(device: device),
                   session.canAddInput(input) else {
@@ -69,11 +69,11 @@ struct QRScannerView: UIViewControllerRepresentable {
         private func showMessage(_ text: String, top: Bool = true) {
             let label = UILabel()
             label.text = text
-            label.textColor = .white
+            label.textColor = UIColor(Theme.navFgActive)
             label.numberOfLines = 0
             label.textAlignment = .center
-            label.font = Plex.uiFont(Plex.medium, 17, relativeTo: .headline)
-            label.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+            label.font = UIFont.dateo(.label)
+            label.backgroundColor = UIColor(Theme.navBg)
             label.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(label)
             NSLayoutConstraint.activate([
