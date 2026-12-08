@@ -1,3 +1,4 @@
+import DateoTokens
 import SwiftUI
 import UIKit
 
@@ -102,9 +103,9 @@ struct MarathonMark: View {
 
     private func color(_ part: MarathonMarkPart, dark: Bool) -> Color {
         switch part {
-        case .m: return dark ? Color(uiColor: UIColor(hex: 0x5C95F2)) : Color(uiColor: UIColor(hex: 0x1F5FD1))
-        case .word: return dark ? Color(uiColor: UIColor(hex: 0xE8ECF2)) : Color(uiColor: UIColor(hex: 0x121823))
-        case .endorsement: return dark ? Color(uiColor: UIColor(hex: 0xB3BDCB)) : Color(uiColor: UIColor(hex: 0x465163))
+        case .m: return Dateo.Value.brand.color(dark: dark)
+        case .word: return Dateo.Value.fg.color(dark: dark)
+        case .endorsement: return Dateo.Value.fgMuted.color(dark: dark)
         }
     }
 }
@@ -173,7 +174,7 @@ struct AgentBrandIconView: View {
     /// to Theme colours, like the terminal). A logo without a colour follows the text.
     private var colour: Color {
         guard let hex = icon.hexColour, let v = UInt32(hex.dropFirst(), radix: 16) else { return Theme.fg }
-        return Color(uiColor: UIColor(hex: v))
+        return Color(uiColor: UIColor(dateoHex: v))
     }
 }
 

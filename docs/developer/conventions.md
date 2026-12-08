@@ -25,8 +25,11 @@ sources:
 - A new package is pinned to an exact version released at least two weeks ago, and listed with
   its licence in `THIRD-PARTY-NOTICES.md`; `make licences` copies that file into the app, which
   shows it under More › Settings › Licences (`make check` fails until the copy matches).
-- Fonts and icons are not packages: IBM Plex is bundled in `Sources/Marathon/Resources/Fonts`
-  with its licence, Lucide is converted into Swift by `Scripts/generate_assets.py`
+- The design tokens and IBM Plex come from the DateoTokens Swift package (`github.com/dateo/ui`,
+  generated from the dateo Design System's `tokens.json`). The repository is private, so the package
+  is vendored in `Vendor/DateoTokens` from a release tag (`Vendor/update-dateo-tokens.sh`, never
+  edited by hand). Never type a colour, radius or
+  spacing value into the app. Icons are not a package: Lucide is converted into Swift by `Scripts/generate_assets.py`
   ([Assets](assets.md)). The script uses only Python's standard library.
 
 # Which design rules apply?

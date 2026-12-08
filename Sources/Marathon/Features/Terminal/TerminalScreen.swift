@@ -1,3 +1,4 @@
+import DateoTokens
 import SwiftTerm
 import SwiftUI
 import UIKit
@@ -344,9 +345,9 @@ private struct TerminalRepresentable: UIViewRepresentable {
         let view = TerminalView(frame: .zero, font: font)
         view.terminalDelegate = session
         // The frame's colours: `nav-bg` ground, the dark theme's `fg` text, `brand` caret.
-        view.nativeBackgroundColor = UIColor(hex: 0x0F1724)
-        view.nativeForegroundColor = UIColor(hex: 0xE8ECF2)
-        view.caretColor = UIColor(hex: 0x5C95F2)
+        view.nativeBackgroundColor = Dateo.Value.navBg.uiColor(dark: false)
+        view.nativeForegroundColor = Dateo.Value.fg.uiColor(dark: true)
+        view.caretColor = Dateo.Value.brand.uiColor(dark: true)
         view.keyboardAppearance = .dark
         view.optionAsMetaKey = true
         view.inputAccessoryView = KeyBarHost(session: session)
@@ -382,8 +383,8 @@ private struct KeyBar: View {
                             .font(.custom(Plex.monoMedium, size: 15, relativeTo: .body))
                             .frame(minWidth: 40, minHeight: 36)
                             .padding(.horizontal, 6)
-                            .foregroundStyle(on ? Color(uiColor: UIColor(hex: 0x0A1222)) : .white)
-                            .background(on ? Color(uiColor: UIColor(hex: 0x5C95F2)) : Color.white.opacity(0.08),
+                            .foregroundStyle(on ? Dateo.Value.brandInk.color(dark: true) : .white)
+                            .background(on ? Dateo.Value.brand.color(dark: true) : Color.white.opacity(0.08),
                                         in: RoundedRectangle(cornerRadius: Theme.radiusMd))
                             .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Color.white.opacity(0.18), lineWidth: 1))
                     }
