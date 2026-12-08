@@ -262,13 +262,21 @@ extension View {
 
 private struct FullScreenTask: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.tab) private var tab
     @State private var counted = false
 
     func body(content: Content) -> some View {
         content
-            .onAppear { if !counted { counted = true; model.fullScreenTasks += 1 } }
-            .onDisappear { if counted { counted = false; model.fullScreenTasks = max(0, model.fullScreenTasks - 1) } }
+            .onAppear { if !counted { counted = true; model.fullScreenTasks[tab, default: 0] += 1 } }
+            .onDisappear {
+                if counted { counted = false; model.fullScreenTasks[tab] = max(0, model.fullScreenTasks[tab, default: 0] - 1) }
+            }
     }
+}
+
+extension EnvironmentValues {
+    /// The bottom-navigation destination a view belongs to.
+    @Entry var tab: Tab = .inbox
 }
 
 extension ToolbarContent {

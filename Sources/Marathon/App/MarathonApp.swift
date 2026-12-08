@@ -32,22 +32,18 @@ struct RootView: View {
             } else {
                 // The bottom navigation (Mobile 3.2): marathon's phone destinations
                 // Agents, Inbox, Sessions, then More with everything else.
-                // The system tab bar stays hidden (on iOS 26 it is glass whatever
-                // its appearance says); BottomNav draws the dateo one.
-                TabView(selection: $model.tab) {
-                    NavigationStack { AgentsView().toolbar(.hidden, for: .tabBar) }
-                        .tag(Tab.agents)
-                    NavigationStack(path: $model.inboxPath) { InboxView().toolbar(.hidden, for: .tabBar) }
-                        .tag(Tab.inbox)
-                    NavigationStack { SessionsView().toolbar(.hidden, for: .tabBar) }
-                        .tag(Tab.sessions)
-                    NavigationStack { MorePageView(page: model.morePage).toolbar(.hidden, for: .tabBar) }
-                        .id(model.morePage)
-                        .tag(Tab.more)
+                // No system TabView: it does not pass the bottom navigation's inset on to
+                // its pages, so the end of every list lay under the bar. Each root stays
+                // alive (with its navigation) and only the active one shows.
+                ZStack {
+                    tabRoot(.agents) { NavigationStack { AgentsView() } }
+                    tabRoot(.inbox) { NavigationStack(path: $model.inboxPath) { InboxView() } }
+                    tabRoot(.sessions) { NavigationStack { SessionsView() } }
+                    tabRoot(.more) { NavigationStack { MorePageView(page: model.morePage) }.id(model.morePage) }
                 }
                 .sheet(isPresented: $model.showMore) { MoreSheet() }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if model.fullScreenTasks == 0, !keyboard { BottomNav() }
+                    if model.showsBottomNavigation, !keyboard { BottomNav() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
@@ -66,6 +62,18 @@ struct RootView: View {
                 }
             }
         }
+    }
+}
+
+extension RootView {
+    /// One destination's root, hidden (and out of reach) while another is active.
+    private func tabRoot(_ tab: Tab, @ViewBuilder content: () -> some View) -> some View {
+        let on = model.tab == tab
+        return content()
+            .environment(\.tab, tab)
+            .opacity(on ? 1 : 0)
+            .allowsHitTesting(on)
+            .accessibilityHidden(!on)
     }
 }
 
