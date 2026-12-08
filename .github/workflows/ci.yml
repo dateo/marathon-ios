@@ -89,9 +89,11 @@ jobs:
           persist-credentials: false
       - name: Build for iOS
         run: |
+          # The compiler errors first: the last lines alone name only the failed files.
           xcodebuild -scheme Marathon -destination 'generic/platform=iOS' \
-            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -n 40
-          test "${PIPESTATUS[0]}" -eq 0
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -n 40; tail -n 40 build.log; exit 1; }
+          tail -n 40 build.log
 
       # The icon catalog App Store Connect requires (error 91111). Only
       # Xcode's actool can compile it, so it is made here from

@@ -273,11 +273,16 @@ private struct FullScreenTask: ViewModifier {
 
 extension ToolbarContent {
     /// Toolbar items without the iOS 26 glass capsule: icons stand on the top bar.
+    /// Older SDKs (Xcode 16, Swift 6.1) have no glass and no such modifier.
     @ToolbarContentBuilder func noGlass() -> some ToolbarContent {
+        #if compiler(>=6.2)
         if #available(iOS 26, *) {
             sharedBackgroundVisibility(.hidden)
         } else {
             self
         }
+        #else
+        self
+        #endif
     }
 }
