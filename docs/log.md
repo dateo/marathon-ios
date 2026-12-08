@@ -1,5 +1,9 @@
 # Documentation update log
 
+## 2026-12-08
+
+* **Update**: New session: the **Folder** search takes a path, and one that is in no folder of the list becomes the folder. **Also give access to** adds paths typed in its search (Done, or **Add**). Typed folders show as options of their own and can be unticked. This needs a broker that marks these lists (dateo/marathon#91); with an earlier one the form stays as it was.
+
 ## 2026-12-04
 
 * **Fix**: Dictation no longer gives up when the phone has no on-device model for its exact language and region (seen with English, UK): it takes the first on-device model of the same language in another region, then of the phone's other preferred languages. Without any, the message says to add the language under Settings › General › Keyboard › Dictation Languages so the iPhone downloads the model ([Answer from the phone](how-to/answer-from-the-phone.md#how-do-i-dictate-a-message)). Build 8.
