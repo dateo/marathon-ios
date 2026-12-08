@@ -146,12 +146,16 @@ private struct A2UIChoicePicker: View {
         let multi = component["variant"]?.string == "multipleSelection"
         let chips = component["displayStyle"]?.string == "chips"
         let path = A2UISurface.boundPath(component["value"]) ?? "/" + (component["id"]?.string ?? "choice")
-        let all = (component["options"]?.array ?? []).map {
-            Option(label: $0["label"]?.string ?? "", value: $0["value"]?.string ?? $0["label"]?.string ?? "")
-        }
+        let listed = listedOptions
         let selected = surface.selection(at: path)
+        // The broker's typedValues extension: what is typed in the search is a value
+        // too, and shows as an option of its own once chosen, so it can be unticked.
+        let typed = allowCustom ? selected.filter { v in !v.isEmpty && !listed.contains { $0.value == v } }
+            .map { Option(label: $0, value: $0) } : []
+        let all = typed + listed
         let filterable = component["filterable"]?.bool == true
         let needle = filter.trimmingCharacters(in: .whitespaces)
+        let fresh = allowCustom && !needle.isEmpty && !listed.contains { $0.value == needle } && matches(needle).isEmpty
         // The chosen ones stay visible while filtering.
         let options = !filterable || needle.isEmpty ? all
             : all.filter { selected.contains($0.value) || $0.label.localizedCaseInsensitiveContains(needle) }
@@ -162,13 +166,21 @@ private struct A2UIChoicePicker: View {
             if filterable {
                 HStack(spacing: Theme.space(2)) {
                     IconView(.search, size: 16).foregroundStyle(Theme.fgSubtle)
-                    TextField("Filter \(all.count) choices", text: $filter)
+                    TextField(placeholder ?? "Filter \(all.count) choices", text: $filter)
                         .font(.bodyText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(allowCustom && multi ? .done : .search)
+                        .onSubmit { if allowCustom && multi { add(path: path) } }
+                        .onChange(of: filter) { _, t in if !multi { pickTyped(t, path: path) } }
                 }
                 .inputStyle()
-                if options.isEmpty {
+                if fresh && multi {
+                    Button { add(path: path) } label: { Text("Add \u{201C}\(needle)\u{201D}").font(.labelText) }
+                        .buttonStyle(.bordered)
+                } else if fresh {
+                    Text("Not in the list: \u{201C}\(needle)\u{201D} is used.").font(.captionText).foregroundStyle(Theme.fgMuted)
+                } else if options.isEmpty {
                     Text("Nothing matches \u{201C}\(needle)\u{201D}.").font(.captionText).foregroundStyle(Theme.fgMuted)
                 }
             }
@@ -216,6 +228,45 @@ private struct A2UIChoicePicker: View {
                 .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).stroke(Theme.border, lineWidth: 1))
             }
         }
+    }
+
+    private var listedOptions: [Option] {
+        (component["options"]?.array ?? []).map {
+            Option(label: $0["label"]?.string ?? "", value: $0["value"]?.string ?? $0["label"]?.string ?? "")
+        }
+    }
+
+    private var marathonExtension: JSONValue? { component["@metadata"]?["extensions"]?["marathon"] }
+    private var allowCustom: Bool { marathonExtension?["allowCustom"]?.bool == true }
+    private var placeholder: String? { marathonExtension?["placeholder"]?.string }
+
+    private func matches(_ needle: String) -> [Option] {
+        listedOptions.filter { $0.label.localizedCaseInsensitiveContains(needle) }
+    }
+
+    /// One choice with typed values: a path in no option is the value itself; one
+    /// that is an option picks it; while it still matches some, a typed value goes.
+    private func pickTyped(_ text: String, path: String) {
+        let v = text.trimmingCharacters(in: .whitespaces)
+        guard allowCustom, !v.isEmpty else { return }
+        let listed = listedOptions
+        let sel = surface.selection(at: path)
+        if listed.contains(where: { $0.value == v }) || matches(v).isEmpty {
+            if sel != [v] { surface.setSelection([v], at: path) }
+        } else if sel.contains(where: { s in !s.isEmpty && !listed.contains { $0.value == s } }) {
+            surface.setSelection(listed.contains { $0.value.isEmpty } ? [""] : [], at: path)
+        }
+    }
+
+    /// Several choices with typed values: adds what is typed, and empties the search.
+    private func add(path: String) {
+        let v = filter.trimmingCharacters(in: .whitespaces)
+        guard !v.isEmpty else { return }
+        var sel = surface.selection(at: path)
+        if !sel.contains(v) { sel.append(v) }
+        surface.setSelection(sel, at: path)
+        filter = ""
+        Haptics.selection()
     }
 
     private func toggle(_ value: String, multi: Bool, path: String) {
