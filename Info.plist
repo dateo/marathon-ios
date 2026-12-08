@@ -9,7 +9,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>9</string>
+	<string>10</string>
 	<!-- Only the encryption built into iOS (HTTPS, the keychain): exempt from
 	     export documentation. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
