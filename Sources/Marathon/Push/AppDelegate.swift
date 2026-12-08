@@ -3,7 +3,7 @@ import UserNotifications
 
 /// APNs callbacks and notification handling: a tap opens the request; Allow,
 /// Deny, Reply and the quick answers (Yes, No, 1 to 4) answer it without opening
-/// the app.
+/// the app; a silent push removes the notifications of settled items.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -26,6 +26,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Task { @MainActor in AppModel.shared.push.didFail(error) }
+    }
+
+    /// A silent push from the broker: `withdraw` names items that left the inbox
+    /// after their notification went out (answered elsewhere, or by nobody), so
+    /// their notifications go.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        let gone = Set(userInfo["withdraw"] as? [String] ?? [])
+        guard !gone.isEmpty else { completionHandler(.noData); return }
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let stale = await center.deliveredNotifications()
+                .filter { n in (n.request.content.userInfo["itemId"] as? String).map(gone.contains) ?? false }
+                .map(\.request.identifier)
+            if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+            await AppModel.shared.refreshInbox() // the badge, and any other settled item
+            completionHandler(stale.isEmpty ? .noData : .newData)
+        }
     }
 
     // MARK: UNUserNotificationCenterDelegate
