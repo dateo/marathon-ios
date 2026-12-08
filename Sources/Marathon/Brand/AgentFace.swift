@@ -52,9 +52,9 @@ struct AgentFace: View {
         HStack(spacing: size * 0.18) {
             ForEach(0..<2, id: \.self) { _ in
                 if mood == .sleeping {
-                    Capsule().fill(Color.white).frame(width: w * 1.3, height: max(2, size * 0.05))
+                    Capsule().fill(Dateo.Value.brandInk.color(dark: false)).frame(width: w * 1.3, height: max(2, size * 0.05))
                 } else {
-                    Capsule().fill(Color.white).frame(width: w, height: mood == .waiting ? w * 1.5 : w * 1.2)
+                    Capsule().fill(Dateo.Value.brandInk.color(dark: false)).frame(width: w, height: mood == .waiting ? w * 1.5 : w * 1.2)
                 }
             }
         }

@@ -77,6 +77,13 @@ enum Lucide: String, CaseIterable, Sendable {
     case globe = "globe"
     case wrench = "wrench"
     case bookOpen = "book-open"
+    case share = "share"
+    case sun = "sun"
+    case monitor = "monitor"
+    case circleUser = "circle-user"
+    case table = "table"
+    case chevronLeft = "chevron-left"
+    case chevronUp = "chevron-up"
 
     /// The icon's outline in 24 × 24 units.
     var unitPath: Path {
@@ -1171,6 +1178,81 @@ enum Lucide: String, CaseIterable, Sendable {
                 p.addCurve(to: CGPoint(x: 12, y: 21), control1: CGPoint(x: 9.574, y: 19), control2: CGPoint(x: 11.056, y: 19.741))
                 p.addCurve(to: CGPoint(x: 16, y: 19), control1: CGPoint(x: 12.944, y: 19.741), control2: CGPoint(x: 14.426, y: 19))
                 p.closeSubpath()
+            }
+        case .share:
+            return Path { p in
+                p.move(to: CGPoint(x: 12, y: 2))
+                p.addLine(to: CGPoint(x: 12, y: 15))
+                p.move(to: CGPoint(x: 16, y: 6))
+                p.addLine(to: CGPoint(x: 12, y: 2))
+                p.addLine(to: CGPoint(x: 8, y: 6))
+                p.move(to: CGPoint(x: 4, y: 12))
+                p.addLine(to: CGPoint(x: 4, y: 20))
+                p.addCurve(to: CGPoint(x: 6, y: 22), control1: CGPoint(x: 4, y: 21.105), control2: CGPoint(x: 4.895, y: 22))
+                p.addLine(to: CGPoint(x: 18, y: 22))
+                p.addCurve(to: CGPoint(x: 20, y: 20), control1: CGPoint(x: 19.105, y: 22), control2: CGPoint(x: 20, y: 21.105))
+                p.addLine(to: CGPoint(x: 20, y: 12))
+            }
+        case .sun:
+            return Path { p in
+                p.addEllipse(in: CGRect(x: 8, y: 8, width: 8, height: 8))
+                p.move(to: CGPoint(x: 12, y: 2))
+                p.addLine(to: CGPoint(x: 12, y: 4))
+                p.move(to: CGPoint(x: 12, y: 20))
+                p.addLine(to: CGPoint(x: 12, y: 22))
+                p.move(to: CGPoint(x: 4.93, y: 4.93))
+                p.addLine(to: CGPoint(x: 6.34, y: 6.34))
+                p.move(to: CGPoint(x: 17.66, y: 17.66))
+                p.addLine(to: CGPoint(x: 19.07, y: 19.07))
+                p.move(to: CGPoint(x: 2, y: 12))
+                p.addLine(to: CGPoint(x: 4, y: 12))
+                p.move(to: CGPoint(x: 20, y: 12))
+                p.addLine(to: CGPoint(x: 22, y: 12))
+                p.move(to: CGPoint(x: 6.34, y: 17.66))
+                p.addLine(to: CGPoint(x: 4.93, y: 19.07))
+                p.move(to: CGPoint(x: 19.07, y: 4.93))
+                p.addLine(to: CGPoint(x: 17.66, y: 6.34))
+            }
+        case .monitor:
+            return Path { p in
+                p.addRoundedRect(in: CGRect(x: 2, y: 3, width: 20, height: 14), cornerSize: CGSize(width: 2, height: 2))
+                p.move(to: CGPoint(x: 8, y: 21))
+                p.addLine(to: CGPoint(x: 16, y: 21))
+                p.move(to: CGPoint(x: 12, y: 17))
+                p.addLine(to: CGPoint(x: 12, y: 21))
+            }
+        case .circleUser:
+            return Path { p in
+                p.addEllipse(in: CGRect(x: 2, y: 2, width: 20, height: 20))
+                p.addEllipse(in: CGRect(x: 9, y: 7, width: 6, height: 6))
+                p.move(to: CGPoint(x: 7, y: 20.662))
+                p.addLine(to: CGPoint(x: 7, y: 19))
+                p.addCurve(to: CGPoint(x: 9, y: 17), control1: CGPoint(x: 7, y: 17.895), control2: CGPoint(x: 7.895, y: 17))
+                p.addLine(to: CGPoint(x: 15, y: 17))
+                p.addCurve(to: CGPoint(x: 17, y: 19), control1: CGPoint(x: 16.105, y: 17), control2: CGPoint(x: 17, y: 17.895))
+                p.addLine(to: CGPoint(x: 17, y: 20.662))
+            }
+        case .table:
+            return Path { p in
+                p.move(to: CGPoint(x: 12, y: 3))
+                p.addLine(to: CGPoint(x: 12, y: 21))
+                p.addRoundedRect(in: CGRect(x: 3, y: 3, width: 18, height: 18), cornerSize: CGSize(width: 2, height: 2))
+                p.move(to: CGPoint(x: 3, y: 9))
+                p.addLine(to: CGPoint(x: 21, y: 9))
+                p.move(to: CGPoint(x: 3, y: 15))
+                p.addLine(to: CGPoint(x: 21, y: 15))
+            }
+        case .chevronLeft:
+            return Path { p in
+                p.move(to: CGPoint(x: 15, y: 18))
+                p.addLine(to: CGPoint(x: 9, y: 12))
+                p.addLine(to: CGPoint(x: 15, y: 6))
+            }
+        case .chevronUp:
+            return Path { p in
+                p.move(to: CGPoint(x: 18, y: 15))
+                p.addLine(to: CGPoint(x: 12, y: 9))
+                p.addLine(to: CGPoint(x: 6, y: 15))
             }
         }
     }

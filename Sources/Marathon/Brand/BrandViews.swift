@@ -20,13 +20,18 @@ struct IconView: View {
     var icon: Lucide
     var size: CGFloat = 16
     var spinning = false
+    /// A busy spinner shows only after 300 ms (LoadingStates); a state icon at once.
+    var delayed = false
     @State private var angle: Double = 0
+    @State private var visible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ icon: Lucide, size: CGFloat = 16, spinning: Bool = false) {
+    init(_ icon: Lucide, size: CGFloat = 16, spinning: Bool = false, delayed: Bool = false) {
         self.icon = icon
         self.size = size
         self.spinning = spinning
+        self.delayed = delayed
+        _visible = State(initialValue: !delayed)
     }
 
     var body: some View {
@@ -34,9 +39,15 @@ struct IconView: View {
             .stroke(style: StrokeStyle(lineWidth: 2 * size / 24, lineCap: .round, lineJoin: .round))
             .frame(width: size, height: size)
             .rotationEffect(.degrees(angle))
-            .onAppear {
+            .opacity(visible ? 1 : 0)
+            .task {
+                if delayed {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    visible = true
+                }
+                // The spinner turns once per 0.9 s; under reduced motion it stays still.
                 guard spinning, !reduceMotion else { return }
-                withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { angle = 360 }
+                withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { angle = 360 }
             }
             .accessibilityHidden(true)
     }
@@ -45,9 +56,9 @@ struct IconView: View {
 extension Lucide {
     private static var cache: [String: UIImage] = [:]
 
-    /// The icon as a template image, for the places that only take images
-    /// (tab bar, menus, swipe actions, labels).
-    func uiImage(size: CGFloat = 22) -> UIImage {
+    /// The icon as a template image, for the places that only take images: 20 in the
+    /// bottom navigation, 16 in menus and swipe actions (Iconography sizes).
+    func uiImage(size: CGFloat = 20) -> UIImage {
         let key = "\(rawValue)@\(size)"
         if let img = Self.cache[key] { return img }
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
@@ -66,12 +77,20 @@ extension Lucide {
         return img
     }
 
+    /// The bottom navigation's 20 pt icon.
     var image: Image { Image(uiImage: uiImage()) }
+    /// A menu's 16 pt icon.
+    var menuImage: Image { Image(uiImage: uiImage(size: 16)) }
 }
 
 extension Label where Title == Text, Icon == Image {
-    /// A label with a Lucide icon (for menus, swipe actions, tab items).
+    /// A label with a 16 pt Lucide icon, for menus and swipe actions.
     init(_ title: String, lucide: Lucide) {
+        self.init { Text(title) } icon: { lucide.menuImage }
+    }
+
+    /// A bottom-navigation item: 20 pt Lucide icon above its label.
+    init(tab title: String, lucide: Lucide) {
         self.init { Text(title) } icon: { lucide.image }
     }
 }
@@ -128,9 +147,9 @@ struct AgentChip: View {
     var body: some View {
         let look = AppModel.shared.looks[agent]
         let name = AppModel.shared.agentName(agent)
-        HStack(spacing: 6) {
+        HStack(spacing: Dateo.space2) {
             AgentMarker(agent: agent, look: look, size: 10)
-            Text(name).font(.labelText).foregroundStyle(Theme.fg)
+            Text(name).dateoText(.label).foregroundStyle(Theme.fg)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name == agent ? agent : "\(name), \(agent)")
@@ -148,7 +167,7 @@ struct AgentMarker: View {
         if let icon = look?.brandIcon {
             AgentBrandIconView(icon: icon, size: size + 6)
         } else {
-            RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(agent)).frame(width: size, height: size)
+            RoundedRectangle(cornerRadius: Theme.radiusSm).fill(Theme.agentColor(agent)).frame(width: size, height: size)
         }
     }
 }
