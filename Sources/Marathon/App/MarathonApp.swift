@@ -32,19 +32,22 @@ struct RootView: View {
             } else {
                 // The bottom navigation (Mobile 3.2): marathon's phone destinations
                 // Agents, Inbox, Sessions, then More with everything else.
-                // No system TabView: it does not pass the bottom navigation's inset on to
-                // its pages, so the end of every list lay under the bar. Each root stays
+                // The pages end where the bar starts: a safe-area inset (on a TabView or
+                // a ZStack) left the end of every list under the bar. Each root stays
                 // alive (with its navigation) and only the active one shows.
-                ZStack {
-                    tabRoot(.agents) { NavigationStack { AgentsView() } }
-                    tabRoot(.inbox) { NavigationStack(path: $model.inboxPath) { InboxView() } }
-                    tabRoot(.sessions) { NavigationStack { SessionsView() } }
-                    tabRoot(.more) { NavigationStack { MorePageView(page: model.morePage) }.id(model.morePage) }
-                }
-                .sheet(isPresented: $model.showMore) { MoreSheet() }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    ZStack {
+                        tabRoot(.agents) { NavigationStack { AgentsView() } }
+                        tabRoot(.inbox) { NavigationStack(path: $model.inboxPath) { InboxView() } }
+                        tabRoot(.sessions) { NavigationStack { SessionsView() } }
+                        tabRoot(.more) { NavigationStack { MorePageView(page: model.morePage) }.id(model.morePage) }
+                    }
                     if model.showsBottomNavigation, !keyboard { BottomNav() }
                 }
+                // While a full-screen task takes the bar's place, the window shows
+                // for a frame: the page ground there instead of black.
+                .background(Theme.bgPage.ignoresSafeArea())
+                .sheet(isPresented: $model.showMore) { MoreSheet() }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
                 // The inbox stays live while the app is in the foreground; in the

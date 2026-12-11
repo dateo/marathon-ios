@@ -74,7 +74,17 @@ struct A2UISurfaceView: View {
     private func node(_ id: String) -> AnyView {
         guard let c = surface.component(id) else { return AnyView(EmptyView()) }
         switch c["component"]?.string {
-        case "Card", "Column":
+        case "Card":
+            // The root card is the screen itself; an agent's own surface (phei's
+            // ask_user) can put its parts in cards of their own.
+            guard let child = c["child"]?.string else { return AnyView(EmptyView()) }
+            if id == surface.rootId { return node(child) }
+            return AnyView(node(child)
+                .padding(Dateo.space3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.border, lineWidth: 1)))
+        case "Column":
             if let child = c["child"]?.string { return node(child) }
             let kids = (c["children"]?.array ?? []).compactMap(\.string)
             return AnyView(VStack(alignment: .leading, spacing: Dateo.space4) { ForEach(kids, id: \.self) { node($0) } })

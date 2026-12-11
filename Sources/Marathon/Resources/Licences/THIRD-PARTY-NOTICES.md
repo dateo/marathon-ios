@@ -8,6 +8,7 @@ attribution notices are in [NOTICE](NOTICE). It includes or uses the following t
 | IBM Plex Sans and IBM Plex Mono, by IBM Corp. | Bundled fonts, from the DateoTokens package (`github.com/dateo/ui` v0.1.2, vendored in `Vendor/DateoTokens/Sources/DateoTokens/Resources/Fonts/`) | SIL Open Font License 1.1 |
 | Lucide icons, by Lucide Icons and Contributors (some icons derived from Feather, by Cole Bemis) | Icon outlines converted into `Sources/Marathon/Brand/LucideIcons.swift` by `Scripts/generate_assets.py` | ISC (Feather-derived icons: MIT) |
 | Simple Icons 16.39.0 (the NVIDIA and AMD logos only), by Simple Icons Collaborators | Logo outlines converted into `Sources/Marathon/Brand/AgentBrandIcons.swift` by `Scripts/generate_assets.py`, from marathon's web UI; the logos remain their owners' trademarks and only say what an agent runs on | CC0 1.0 Universal |
+| Mermaid 12.3.0, by Knut Sveidqvist and contributors | Bundled script `Sources/Marathon/Resources/Mermaid/mermaid.min.js` (from the npm package, as marathon's web UI uses it), draws ```` ```mermaid ```` blocks as diagrams | MIT |
 | SwiftTerm, by Miguel de Icaza and contributors | Swift package dependency (1.2.5), used for the terminal view | MIT |
 
 The marathon mark and wordmark (`docs/images/brand/`, and the outlines in
@@ -147,6 +148,34 @@ airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circl
 The MIT License (MIT) (for the icons listed above)
 
 Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Mermaid
+
+Source: <https://github.com/mermaid-js/mermaid>, version 12.3.0 (`mermaid.min.js` of the npm package).
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2014 - 2022 Knut Sveidqvist
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
