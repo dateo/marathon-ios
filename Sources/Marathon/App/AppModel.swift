@@ -179,20 +179,28 @@ final class AppModel {
     // MARK: Inbox
 
     /// Long-polls the inbox while the app is in the foreground (`/api/inbox?since=&wait=`).
+    /// The inbox's long poll. As in the web UI, the broker counts as not answering
+    /// only after 10 s of failed requests: a single failure (the phone waking up, a
+    /// network change, a broker restart) retries at once, then every 2 s.
     func runInbox() async {
+        var failingSince: Date?
         while !Task.isCancelled, let client {
             do {
                 let r = try await client.inbox(since: inboxVersion, wait: 50)
                 apply(r)
                 inboxError = nil
+                failingSince = nil
             } catch is CancellationError {
                 return
             } catch let e as URLError where e.code == .cancelled {
                 return
             } catch {
                 if (error as? BrokerError)?.isUnauthorized == true { sessionEnded(); return }
-                inboxError = error.localizedDescription
-                try? await Task.sleep(for: .seconds(5))
+                let first = failingSince == nil
+                let since = failingSince ?? Date()
+                failingSince = since
+                if Date().timeIntervalSince(since) >= 10 { inboxError = error.localizedDescription }
+                if !first { try? await Task.sleep(for: .seconds(2)) }
             }
         }
     }

@@ -247,7 +247,7 @@ actor DemoStack {
                 entry("result", ["tool": "t1", "text": "export function CartSummary() { … }", "lines": 48]),
                 entry("tool", ["name": "Edit", "title": "Edited src/pages/checkout.tsx", "detail": "{\"file\":\"src/pages/checkout.tsx\"}"], id: "t2"),
                 entry("result", ["tool": "t2", "text": "+86 −0", "lines": 1]),
-                entry("text", ["text": "The page and the cart summary are in place. Orders need a table now, so I asked you which database to use.\n\n| Step | State |\n|---|---|\n| Cart summary | done |\n| Address form | done |\n| Payment | waits for the database |", "model": "demo", "usage": ["in": 21000, "out": 210]]),
+                entry("text", ["text": "The page and the cart summary are in place. Orders need a table now, so I asked you which database to use.\n\n| Step | State |\n|---|---|\n| Cart summary | done |\n| Address form | done |\n| Payment | waits for the database |\n\n```mermaid\nflowchart LR\n  Cart[Cart summary] --> Address[Address form]\n  Address --> Pay{Payment}\n  Pay -->|database chosen| Orders[(Orders)]\n```", "model": "demo", "usage": ["in": 21000, "out": 210]]),
             ],
             "\(a2)/\(Self.s3)": [
                 entry("user", ["text": "Write the release notes for 2.4 from the merged pull requests."]),
@@ -366,6 +366,9 @@ actor DemoStack {
         ], buttons: [
             button("reply", "Send to the agent", "idle.reply", primary: true,
                    context: ["open": ["@path": "/open"], "choice": ["@path": "/choice"], "prompt": ["@path": "/prompt"]]),
+            // The session's suggested next prompt, sent as it is (broker/suggestion.go).
+            button("suggested", "Send: \"Publish the notes on the website\"", "idle.reply",
+                   context: ["open": ["@path": "/open"], "choice": ["@path": "/choice"], "prompt": "Publish the notes on the website"]),
             button("dismiss", "Dismiss", "idle.dismiss"),
         ], data: ["open": ["", ""], "choice": [[], []], "prompt": ""])
     }

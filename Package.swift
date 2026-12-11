@@ -25,8 +25,9 @@ let package = Package(
                 .product(name: "DateoTokens", package: "DateoTokens"),
             ],
             // Copies of LICENSE, NOTICE and THIRD-PARTY-NOTICES.md for Settings › Licences.
-            // IBM Plex (SIL OFL 1.1) comes with the DateoTokens package.
-            resources: [.copy("Resources/Licences")],
+            // IBM Plex (SIL OFL 1.1) comes with the DateoTokens package. Mermaid (MIT),
+            // the web UI's version, draws ```mermaid fences (MermaidBlock).
+            resources: [.copy("Resources/Licences"), .copy("Resources/Mermaid")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

@@ -2,8 +2,9 @@ import SwiftUI
 
 // Teams (phei, through the broker's /api/phei/teams): agents that work together
 // through phei. They see each other, hand tasks on and ask the leader first. A
-// standing team is made from agents here and can be edited; a team its agents
-// formed is shown as it is.
+// standing team is made from agents here and can be edited; a team a leader
+// formed can be given agents (phei then makes it standing). Any team can be
+// deleted, also one its agents formed and left behind.
 
 struct TeamView: Decodable, Identifiable, Hashable, Sendable {
     struct Team: Decodable, Hashable, Sendable {
@@ -40,6 +41,8 @@ struct TeamView: Decodable, Identifiable, Hashable, Sendable {
 
     var id: String { team.id }
     var standing: Bool { !(team.agents ?? []).isEmpty }
+    /// A team a lead session formed itself: it has no agents yet, but can be given some.
+    var led: Bool { !standing && (team.members ?? []).contains { $0.role == "leader" } }
     var openTasks: Int { (tasks ?? []).filter { $0.status == "open" || $0.status == "assigned" }.count }
 
     /// The task the leader started this member's session for.
@@ -171,23 +174,25 @@ private struct TeamCard: View {
                 Text(t.name).panelTitle()
                 StatusBadge(word: view.standing ? "Standing" : "Formed by its agents", tone: view.standing ? .info : .neutral)
                 Spacer(minLength: 0)
-                if view.standing {
-                    Menu {
+                Menu {
+                    if view.standing {
                         Button { edit() } label: { Label("Edit", lucide: .pencil) }
-                        if !addable.isEmpty {
-                            Menu {
-                                ForEach(addable, id: \.session.id) { a in
-                                    Button("\(a.agent) · \(a.session.label)") { Task { await add(a.session) } }
-                                }
-                            } label: { Label("Add a session", lucide: .userPlus) }
-                        }
-                        Button(role: .destructive) { delete() } label: { Label("Delete", lucide: .trash2) }
-                    } label: {
-                        IconButtonLabel(icon: .ellipsis)
+                    } else if view.led {
+                        Button { edit() } label: { Label("Add agents", lucide: .pencil) }
                     }
-                    .foregroundStyle(Theme.fgMuted)
-                    .accessibilityLabel("Actions for team \(t.name)")
+                    if !addable.isEmpty {
+                        Menu {
+                            ForEach(addable, id: \.session.id) { a in
+                                Button("\(a.agent) · \(a.session.label)") { Task { await add(a.session) } }
+                            }
+                            } label: { Label("Add a session", lucide: .userPlus) }
+                    }
+                    Button(role: .destructive) { delete() } label: { Label("Delete", lucide: .trash2) }
+                } label: {
+                    IconButtonLabel(icon: .ellipsis)
                 }
+                .foregroundStyle(Theme.fgMuted)
+                .accessibilityLabel("Actions for team \(t.name)")
             }
             if view.standing {
                 FlowLayout(spacing: Dateo.space2) {
@@ -243,6 +248,16 @@ private struct TeamCard: View {
                 if let run = peer?.run?.title, !run.isEmpty { Text(run).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2) }
             }
             Spacer(minLength: 0)
+            if canLead(m, spawned: task != nil) {
+                Button { Task { await makeLeader(m) } } label: {
+                    Text("Make leader").dateoText(.label)
+                        .frame(minWidth: Theme.targetTouch, minHeight: Theme.targetTouch)
+                        .contentShape(Rectangle())
+                }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.brand)
+                    .accessibilityLabel("Make \(model.agentName(m.agent)) the leader of \(view.team.name)")
+            }
             if view.standing {
                 Button { confirmLeave = m } label: {
                     Text("Leave").dateoText(.label)
@@ -255,6 +270,20 @@ private struct TeamCard: View {
             }
         }
         .padding(.vertical, Dateo.space1)
+    }
+
+    /// A running member that neither leads nor was spawned for a task can be made
+    /// the leader, pinned: it stays leader, whatever its agent.
+    private func canLead(_ m: TeamView.Team.Member, spawned: Bool) -> Bool {
+        guard m.role != "leader", !spawned else { return false }
+        return agents.contains { a in (a.sessions ?? []).contains { "cc-\($0.sessionId ?? "")" == m.sessionId } }
+    }
+
+    private func makeLeader(_ m: TeamView.Team.Member) async {
+        await change {
+            let body = try JSONEncoder().encode(JSONValue.object(["session_id": .string(m.sessionId), "pin": .bool(true)]))
+            _ = try await model.client?.data("POST", teamPath + "/leader", body: body)
+        }
     }
 
     private func add(_ s: SessionActivity) async {

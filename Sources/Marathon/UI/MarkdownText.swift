@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// The Markdown the stack and the agents write: paragraphs with inline styling,
-/// headings, lists, and fenced code blocks shown verbatim in IBM Plex Mono.
+/// headings, lists, block quotes, tables, fenced code blocks shown verbatim in
+/// IBM Plex Mono, and ```mermaid fences drawn as diagrams.
 struct MarkdownText: View {
     let source: String
     init(_ source: String) { self.source = source }
@@ -11,6 +12,8 @@ struct MarkdownText: View {
         case paragraph(String)
         case heading(Int, String)
         case code(String, String) // language, body
+        case quote(String)
+        case table([String], [[String]]) // header, rows
     }
 
     var body: some View {
@@ -22,8 +25,17 @@ struct MarkdownText: View {
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 case .heading(let level, let s):
                     Text(Self.inline(s)).dateoText(level <= 2 ? .sectionTitle : .label).foregroundStyle(Theme.fg)
+                case .code(let lang, let s) where lang.lowercased() == "mermaid":
+                    MermaidBlock(code: s)
                 case .code(let lang, let s):
                     CodeBlock(code: s, language: lang)
+                case .quote(let s):
+                    Text(Self.inline(s)).dateoText(.body).foregroundStyle(Theme.fgMuted)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, Dateo.space3)
+                        .overlay(alignment: .leading) { Rectangle().fill(Theme.border).frame(width: 3) }
+                case .table(let header, let rows):
+                    TableBlock(header: header, rows: rows)
                 }
             }
         }
@@ -54,11 +66,23 @@ struct MarkdownText: View {
         var fence: String?
         var lang = ""
         var code: [String] = []
+        var quote: [String] = []
+        var table: [String] = []
 
         func flush() {
             let t = para.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             if !t.isEmpty { out.append(.paragraph(t)) }
             para = []
+            if !quote.isEmpty { out.append(.quote(quote.joined(separator: "\n"))); quote = [] }
+            if !table.isEmpty {
+                // A table needs its header and the |---| row under it; else it is text.
+                if table.count >= 2, isDelimiterRow(table[1]) {
+                    out.append(.table(cells(table[0]), table.dropFirst(2).map(cells)))
+                } else {
+                    out.append(.paragraph(table.joined(separator: "\n")))
+                }
+                table = []
+            }
         }
 
         for line in s.components(separatedBy: "\n") {
@@ -89,6 +113,17 @@ struct MarkdownText: View {
                 }
             }
             if trimmed.isEmpty { flush(); continue }
+            if trimmed.hasPrefix("|") {
+                if table.isEmpty { flush() }
+                table.append(trimmed)
+                continue
+            }
+            if trimmed.hasPrefix(">") {
+                if quote.isEmpty { flush() }
+                quote.append(String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces))
+                continue
+            }
+            if !table.isEmpty || !quote.isEmpty { flush() }
             if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
                 para.append("• " + trimmed.dropFirst(2))
             } else {
@@ -98,6 +133,49 @@ struct MarkdownText: View {
         if fence != nil { out.append(.code(lang, code.joined(separator: "\n"))) }
         flush()
         return out
+    }
+
+    static func cells(_ row: String) -> [String] {
+        var r = Substring(row.trimmingCharacters(in: .whitespaces))
+        if r.hasPrefix("|") { r = r.dropFirst() }
+        if r.hasSuffix("|") { r = r.dropLast() }
+        return r.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    static func isDelimiterRow(_ row: String) -> Bool {
+        let c = cells(row)
+        return !c.isEmpty && c.allSatisfy { !$0.isEmpty && $0.allSatisfy { "-: ".contains($0) } && $0.contains("-") }
+    }
+}
+
+/// A Markdown table: the header in `label`, rows in `table` with a rule between,
+/// scrolling sideways when it is wider than the screen.
+private struct TableBlock: View {
+    var header: [String]
+    var rows: [[String]]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: true) {
+            Grid(alignment: .leading, horizontalSpacing: Dateo.space4, verticalSpacing: Dateo.space2) {
+                GridRow {
+                    ForEach(Array(header.enumerated()), id: \.offset) { _, h in
+                        Text(MarkdownText.inline(h)).dateoText(.label).foregroundStyle(Theme.fg)
+                    }
+                }
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    Divider().overlay(Theme.border)
+                    GridRow {
+                        ForEach(0..<header.count, id: \.self) { i in
+                            Text(MarkdownText.inline(i < row.count ? row[i] : "")).dateoText(.table).foregroundStyle(Theme.fg)
+                                .textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+            .padding(Dateo.space3)
+        }
+        .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.border, lineWidth: 1))
     }
 }
 
