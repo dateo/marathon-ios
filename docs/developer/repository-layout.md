@@ -57,7 +57,8 @@ sources:
 │   ├── Brand/               Theme (tokens, Plex, appearance), BrandViews,
 │   │                        MarathonMark.swift and LucideIcons.swift (generated, do not edit)
 │   ├── UI/                  Common (StatusBadge, EmptyState, Banner, buttons, Card, Format,
-│   │                        polling), MarkdownText
+│   │                        polling), MarkdownText (the views) and
+│   │                        MarkdownBlocks (the parser, Foundation only), MermaidBlock
 │   └── Resources/
 │       ├── Fonts/           IBM Plex Sans and Mono (.ttf) with OFL-IBM-Plex.txt
 │       └── Licences/        copies of LICENSE, NOTICE and THIRD-PARTY-NOTICES.md (make licences),

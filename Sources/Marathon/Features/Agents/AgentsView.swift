@@ -406,11 +406,11 @@ struct SessionActivityRow: View {
                 if let step = session.currentStep {
                     Text(step).dateoText(.caption, weight: 500).foregroundStyle(Theme.fg).lineLimit(2)
                 }
-                Text(bubble.main)
+                Text(MarkdownText.preview(bubble.main))
                     .dateoText(.caption)
                     .foregroundStyle(Theme.fgMuted).lineLimit(2)
                 if let sub = bubble.sub, !sub.isEmpty {
-                    Text(sub).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(2)
+                    Text(MarkdownText.preview(sub)).dateoText(.caption).foregroundStyle(Theme.fgSubtle).lineLimit(2)
                 }
                 HStack(spacing: Dateo.space2) {
                     Text(Format.folder(session.cwd ?? "")).dateoText(.data).foregroundStyle(Theme.fgSubtle)
@@ -441,7 +441,7 @@ struct RunRow: View {
             if run.status == "active", let p = run.percent, p > 0 {
                 ProgressView(value: p, total: 100).tint(Theme.brand)
             }
-            if let m = run.message, !m.isEmpty { Text(m).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2) }
+            if let m = run.message, !m.isEmpty { Text(MarkdownText.preview(m)).dateoText(.caption).foregroundStyle(Theme.fgMuted).lineLimit(2) }
         }
     }
     private var word: String {

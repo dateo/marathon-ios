@@ -95,7 +95,7 @@ struct A2UISurfaceView: View {
         case "Text":
             let s = c["text"]?.string ?? ""
             if c["variant"]?.string == "caption" {
-                return AnyView(Text(s).dateoText(.caption).foregroundStyle(Theme.fgSubtle).textSelection(.enabled))
+                return AnyView(Text(MarkdownText.inline(s)).dateoText(.caption).foregroundStyle(Theme.fgSubtle).textSelection(.enabled))
             }
             return AnyView(MarkdownText(s))
         case "TextField":
@@ -201,7 +201,7 @@ private struct A2UIChoicePicker: View {
                         Button { toggle(o.value, multi: multi, path: path) } label: {
                             HStack(spacing: Dateo.space2) {
                                 if on { IconView(.check, size: 16) }
-                                Text(o.label).dateoText(.label)
+                                Text(MarkdownText.inline(o.label)).dateoText(.label)
                             }
                             .padding(.horizontal, Dateo.space3)
                             .frame(minHeight: Theme.targetTouch)
@@ -220,7 +220,7 @@ private struct A2UIChoicePicker: View {
                         Button { toggle(o.value, multi: multi, path: path) } label: {
                             HStack(alignment: .firstTextBaseline, spacing: Dateo.space3) {
                                 Mark(multi: multi, on: on).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-                                Text(o.label).dateoText(.table).foregroundStyle(Theme.fg)
+                                Text(MarkdownText.inline(o.label)).dateoText(.table).foregroundStyle(Theme.fg)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(.vertical, Dateo.space3).padding(.horizontal, Dateo.space3)

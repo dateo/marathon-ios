@@ -166,7 +166,7 @@ struct ChatView: View {
             NavigationLink { InboxItemView(itemId: item.id) } label: {
                 HStack(spacing: Dateo.space2) {
                     StatusBadge(word: b.word, tone: b.tone, icon: b.icon)
-                    Text(item.summary).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(1)
+                    Text(MarkdownText.preview(item.summary)).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(1)
                     Spacer(minLength: 0)
                     IconView(.chevronRight, size: 16).foregroundStyle(Theme.fgMuted)
                 }
