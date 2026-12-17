@@ -1,51 +1,33 @@
 import SwiftUI
 import UIKit
 
-/// The Markdown the stack and the agents write: paragraphs with inline styling,
-/// headings, lists, block quotes, tables, fenced code blocks shown verbatim in
-/// IBM Plex Mono, and ```mermaid fences drawn as diagrams.
+/// The Markdown the stack and the agents write (`Markdown.parse`), laid out for
+/// a phone: text and lists wrap, tables fit their columns to the screen, code
+/// scrolls sideways in IBM Plex Mono, and ```mermaid fences are diagrams.
 struct MarkdownText: View {
     let source: String
     init(_ source: String) { self.source = source }
 
-    enum Block: Hashable {
-        case paragraph(String)
-        case heading(Int, String)
-        case code(String, String) // language, body
-        case quote(String)
-        case table([String], [[String]]) // header, rows
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Dateo.space2) {
-            ForEach(Array(Self.blocks(source).enumerated()), id: \.offset) { _, b in
-                switch b {
-                case .paragraph(let s):
-                    Text(Self.inline(s)).dateoText(.body).foregroundStyle(Theme.fg)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                case .heading(let level, let s):
-                    Text(Self.inline(s)).dateoText(level <= 2 ? .sectionTitle : .label).foregroundStyle(Theme.fg)
-                case .code(let lang, let s) where lang.lowercased() == "mermaid":
-                    MermaidBlock(code: s)
-                case .code(let lang, let s):
-                    CodeBlock(code: s, language: lang)
-                case .quote(let s):
-                    Text(Self.inline(s)).dateoText(.body).foregroundStyle(Theme.fgMuted)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, Dateo.space3)
-                        .overlay(alignment: .leading) { Rectangle().fill(Theme.border).frame(width: 3) }
-                case .table(let header, let rows):
-                    TableBlock(header: header, rows: rows)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        MarkdownBlocks(blocks: Markdown.parse(source))
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static func inline(_ s: String) -> AttributedString {
         var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
                                                                    failurePolicy: .returnPartiallyParsedIfPossible)))
             ?? AttributedString(s)
+        if a.runs.contains(where: { $0.inlinePresentationIntent?.contains(.inlineHTML) == true }) {
+            var text = AttributedString()
+            for run in a.runs {
+                if run.inlinePresentationIntent?.contains(.inlineHTML) == true {
+                    text.append(AttributedString(Markdown.plainHTML(String(a[run.range].characters))))
+                } else {
+                    text.append(a[run.range])
+                }
+            }
+            a = text
+        }
         // Inline code in Plex Mono on the sunken ground.
         typealias UI = AttributeScopes.SwiftUIAttributes
         for run in a.runs where run.inlinePresentationIntent?.contains(.code) == true {
@@ -58,124 +40,247 @@ struct MarkdownText: View {
         return a
     }
 
-    /// Splits Markdown into blocks; fences may be longer than three backticks
-    /// (the broker lengthens them when the content has backticks).
-    static func blocks(_ s: String) -> [Block] {
-        var out: [Block] = []
-        var para: [String] = []
-        var fence: String?
-        var lang = ""
-        var code: [String] = []
-        var quote: [String] = []
-        var table: [String] = []
-
-        func flush() {
-            let t = para.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !t.isEmpty { out.append(.paragraph(t)) }
-            para = []
-            if !quote.isEmpty { out.append(.quote(quote.joined(separator: "\n"))); quote = [] }
-            if !table.isEmpty {
-                // A table needs its header and the |---| row under it; else it is text.
-                if table.count >= 2, isDelimiterRow(table[1]) {
-                    out.append(.table(cells(table[0]), table.dropFirst(2).map(cells)))
-                } else {
-                    out.append(.paragraph(table.joined(separator: "\n")))
+    /// Markdown as plain text for a line or two in a list: no marks, no table rows.
+    static func preview(_ s: String) -> String {
+        func text(_ blocks: [Markdown.Block]) -> [String] {
+            blocks.flatMap { b -> [String] in
+                switch b {
+                case .paragraph(let s), .heading(_, let s): return [String(inline(s).characters)]
+                case .code(let lang, let s): return [lang.lowercased() == "mermaid" ? "Diagram" : s]
+                case .quote(let q): return text(q)
+                case .list(let items): return items.flatMap { text($0.blocks) }
+                case .table(let t): return [t.header.map { String(inline($0).characters) }.filter { !$0.isEmpty }.joined(separator: ", ")]
+                case .rule: return []
                 }
-                table = []
             }
         }
-
-        for line in s.components(separatedBy: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if let f = fence {
-                if trimmed.hasPrefix(f), trimmed.allSatisfy({ $0 == "`" }) {
-                    out.append(.code(lang, code.joined(separator: "\n")))
-                    fence = nil
-                    code = []
-                } else {
-                    code.append(line)
-                }
-                continue
-            }
-            if trimmed.hasPrefix("```") {
-                flush()
-                let ticks = trimmed.prefix { $0 == "`" }
-                fence = String(ticks)
-                lang = String(trimmed.dropFirst(ticks.count)).trimmingCharacters(in: .whitespaces)
-                continue
-            }
-            if trimmed.hasPrefix("#") {
-                let level = trimmed.prefix { $0 == "#" }.count
-                if level <= 6, trimmed.dropFirst(level).first == " " {
-                    flush()
-                    out.append(.heading(level, String(trimmed.dropFirst(level + 1))))
-                    continue
-                }
-            }
-            if trimmed.isEmpty { flush(); continue }
-            if trimmed.hasPrefix("|") {
-                if table.isEmpty { flush() }
-                table.append(trimmed)
-                continue
-            }
-            if trimmed.hasPrefix(">") {
-                if quote.isEmpty { flush() }
-                quote.append(String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces))
-                continue
-            }
-            if !table.isEmpty || !quote.isEmpty { flush() }
-            if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
-                para.append("• " + trimmed.dropFirst(2))
-            } else {
-                para.append(line)
-            }
-        }
-        if fence != nil { out.append(.code(lang, code.joined(separator: "\n"))) }
-        flush()
-        return out
-    }
-
-    static func cells(_ row: String) -> [String] {
-        var r = Substring(row.trimmingCharacters(in: .whitespaces))
-        if r.hasPrefix("|") { r = r.dropFirst() }
-        if r.hasSuffix("|") { r = r.dropLast() }
-        return r.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
-    }
-
-    static func isDelimiterRow(_ row: String) -> Bool {
-        let c = cells(row)
-        return !c.isEmpty && c.allSatisfy { !$0.isEmpty && $0.allSatisfy { "-: ".contains($0) } && $0.contains("-") }
+        return text(Markdown.parse(s)).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }
 
-/// A Markdown table: the header in `label`, rows in `table` with a rule between,
-/// scrolling sideways when it is wider than the screen.
-private struct TableBlock: View {
-    var header: [String]
-    var rows: [[String]]
+/// Blocks under each other; lists and quotes hold blocks of their own.
+private struct MarkdownBlocks: View {
+    var blocks: [Markdown.Block]
+    var muted = false
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: true) {
-            Grid(alignment: .leading, horizontalSpacing: Dateo.space4, verticalSpacing: Dateo.space2) {
-                GridRow {
-                    ForEach(Array(header.enumerated()), id: \.offset) { _, h in
-                        Text(MarkdownText.inline(h)).dateoText(.label).foregroundStyle(Theme.fg)
+        VStack(alignment: .leading, spacing: Dateo.space3) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
+                switch b {
+                case .paragraph(let s):
+                    let a = MarkdownText.inline(s)
+                    // A paragraph of only HTML tags has nothing to show.
+                    if a.characters.contains(where: { !$0.isWhitespace }) {
+                        Text(a).dateoText(.body).foregroundStyle(muted ? Theme.fgMuted : Theme.fg)
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
-                }
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    Divider().overlay(Theme.border)
-                    GridRow {
-                        ForEach(0..<header.count, id: \.self) { i in
-                            Text(MarkdownText.inline(i < row.count ? row[i] : "")).dateoText(.table).foregroundStyle(Theme.fg)
-                                .textSelection(.enabled)
-                        }
-                    }
+                case .heading(let level, let s):
+                    heading(level, MarkdownText.inline(s))
+                        .foregroundStyle(Theme.fg)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, i == 0 ? 0 : Dateo.space1)
+                        .accessibilityAddTraits(.isHeader)
+                case .code(let lang, let s) where lang.lowercased() == "mermaid":
+                    MermaidBlock(code: s)
+                case .code(let lang, let s):
+                    CodeBlock(code: s, language: lang)
+                case .quote(let q):
+                    MarkdownBlocks(blocks: q, muted: true)
+                        .padding(.leading, Dateo.space3)
+                        .overlay(alignment: .leading) { Rectangle().fill(Theme.border).frame(width: 3) }
+                case .list(let items):
+                    ListBlock(items: items, muted: muted)
+                case .table(let t):
+                    TableBlock(table: t)
+                case .rule:
+                    Rectangle().fill(Theme.border).frame(height: 1).accessibilityHidden(true)
                 }
             }
-            .padding(Dateo.space3)
         }
-        .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: Theme.radiusMd))
+    }
+
+    @ViewBuilder private func heading(_ level: Int, _ s: AttributedString) -> some View {
+        switch level {
+        case 1: Text(s).dateoText(.objectTitle)
+        case 2: Text(s).dateoText(.sectionTitle)
+        default: Text(s).bold().dateoText(.body)
+        }
+    }
+}
+
+/// A list: the marks in a column of their own, so wrapped lines and nested
+/// blocks line up under the item's text.
+private struct ListBlock: View {
+    var items: [Markdown.Item]
+    var muted: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize // measured text follows it
+
+    var body: some View {
+        let width = markWidth
+        VStack(alignment: .leading, spacing: Dateo.space2) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: Dateo.space2) {
+                    mark(item.marker).frame(minWidth: width, alignment: .trailing)
+                    MarkdownBlocks(blocks: item.blocks, muted: muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func mark(_ m: Markdown.Item.Marker) -> some View {
+        switch m {
+        case .bullet:
+            Text("•").dateoText(.body).foregroundStyle(Theme.fgMuted).accessibilityHidden(true)
+        case .number(let n):
+            Text("\(String(n)).").dateoText(.body).monospacedDigit().foregroundStyle(Theme.fgMuted).fixedSize()
+        case .task(let done):
+            IconView(done ? .circleCheck : .square, size: 16)
+                .foregroundStyle(done ? Theme.success : Theme.fgMuted)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                .accessibilityLabel(done ? "Done" : "To do")
+        }
+    }
+
+    private var markWidth: CGFloat {
+        let font = UIFont.dateo(.body)
+        return items.map { item -> CGFloat in
+            switch item.marker {
+            case .bullet: return Dateo.space2
+            case .number(let n): return ceil(("\(n)." as NSString).size(withAttributes: [.font: font]).width)
+            case .task: return 16
+            }
+        }.max() ?? 0
+    }
+}
+
+/// A Markdown table. Its columns share the width of the screen and long cells
+/// wrap; only a table whose columns would get too narrow scrolls sideways.
+private struct TableBlock: View {
+    var table: Markdown.Table
+    @Environment(\.dynamicTypeSize) private var typeSize // measured text follows it
+
+    var body: some View {
+        let cells = ([table.header] + table.rows).map { $0.map(MarkdownText.inline) }
+        let columns = table.header.indices.map { c in Self.column(cells.map { $0[c] }) }
+        ViewThatFits(in: .horizontal) {
+            grid(cells, TableLayout(columns: columns, fills: true))
+            ScrollView(.horizontal, showsIndicators: true) {
+                grid(cells, TableLayout(columns: columns, fills: false))
+            }
+        }
+        .background(Theme.bgSurface)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.radiusMd))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusMd).stroke(Theme.border, lineWidth: 1))
+    }
+
+    private func grid(_ cells: [[AttributedString]], _ layout: TableLayout) -> some View {
+        let n = table.header.count
+        return layout {
+            ForEach(0..<(cells.count * n), id: \.self) { i in
+                cell(cells[i / n][i % n], header: i < n, align: table.aligns[i % n])
+            }
+        }
+    }
+
+    private func cell(_ s: AttributedString, header: Bool, align: Markdown.Table.Align) -> some View {
+        Text(s).dateoText(header ? .label : .table).foregroundStyle(Theme.fg)
+            .multilineTextAlignment(align == .leading ? .leading : align == .center ? .center : .trailing)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Dateo.space2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity,
+                   alignment: align == .leading ? .topLeading : align == .center ? .top : .topTrailing)
+            .background(header ? Theme.bgSunken : Color.clear)
+            .overlay(alignment: .top) { if !header { Rectangle().fill(Theme.border).frame(height: 1) } }
+    }
+
+    /// How narrow and how wide a column may get: short cells stay on one line,
+    /// longer ones wrap between words.
+    private static func column(_ cells: [AttributedString]) -> TableLayout.Column {
+        var word: CGFloat = 0
+        var line: CGFloat = 0
+        for (i, cell) in cells.enumerated() {
+            let text = NSMutableAttributedString()
+            for run in cell.runs {
+                let intent = run.inlinePresentationIntent ?? []
+                let style: DateoTextStyle = intent.contains(.code) ? .data : i == 0 || intent.contains(.stronglyEmphasized) ? .label : .table
+                text.append(NSAttributedString(string: String(cell[run.range].characters), attributes: [.font: UIFont.dateo(style)]))
+            }
+            let s = text.string as NSString
+            func widest(_ options: CharacterSet) -> CGFloat {
+                var most: CGFloat = 0
+                var start = 0
+                while start <= s.length {
+                    let rest = NSRange(location: start, length: s.length - start)
+                    let r = s.rangeOfCharacter(from: options, options: [], range: rest)
+                    let end = r.location == NSNotFound ? s.length : r.location
+                    if end > start {
+                        most = max(most, text.attributedSubstring(from: NSRange(location: start, length: end - start)).size().width)
+                    }
+                    start = end + 1
+                }
+                return most
+            }
+            word = max(word, widest(.whitespacesAndNewlines))
+            line = max(line, widest(.newlines))
+        }
+        // Bold text is a little wider than the medium weight measured here.
+        func padded(_ w: CGFloat) -> CGFloat { ceil(w * 1.04) + 1 + 2 * Dateo.space2 }
+        func scaled(_ w: CGFloat) -> CGFloat { UIFontMetrics.default.scaledValue(for: w) }
+        let least = max(min(word, scaled(120)), min(line, scaled(92)))
+        return .init(min: padded(least), ideal: padded(max(least, min(line, scaled(260)))))
+    }
+}
+
+/// Table cells, row by row, in columns of one width and rows of one height.
+/// Asked for its own size, a table that `fills` names the least width it can be
+/// read at, which is what `ViewThatFits` compares with the screen.
+private struct TableLayout: Layout {
+    struct Column { var min: CGFloat; var ideal: CGFloat }
+    struct Cache { var widths: [CGFloat] = []; var heights: [CGFloat] = [] }
+
+    var columns: [Column]
+    var fills: Bool
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        measure(proposal.width, subviews, &cache)
+        return CGSize(width: cache.widths.reduce(0, +), height: cache.heights.reduce(0, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        measure(bounds.width, subviews, &cache)
+        var y = bounds.minY
+        for (r, h) in cache.heights.enumerated() {
+            var x = bounds.minX
+            for (c, w) in cache.widths.enumerated() {
+                subviews[r * columns.count + c].place(at: CGPoint(x: x, y: y), proposal: .init(width: w, height: h))
+                x += w
+            }
+            y += h
+        }
+    }
+
+    private func measure(_ width: CGFloat?, _ subviews: Subviews, _ cache: inout Cache) {
+        let w = widths(width)
+        if w == cache.widths { return }
+        cache.widths = w
+        cache.heights = stride(from: 0, to: subviews.count, by: columns.count).map { row in
+            w.indices.map { subviews[row + $0].sizeThatFits(.init(width: w[$0], height: nil)).height }.max() ?? 0
+        }
+    }
+
+    private func widths(_ available: CGFloat?) -> [CGFloat] {
+        guard fills else { return columns.map(\.ideal) }
+        let least = columns.reduce(0) { $0 + $1.min }
+        let ideal = columns.reduce(0) { $0 + $1.ideal }
+        guard let available, available.isFinite, available > least else { return columns.map(\.min) }
+        if available >= ideal { return columns.map { $0.ideal * available / ideal } }
+        let share = (available - least) / (ideal - least)
+        return columns.map { $0.min + ($0.ideal - $0.min) * share }
     }
 }
 

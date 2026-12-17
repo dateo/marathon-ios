@@ -48,7 +48,7 @@ walks through how the parts fit and how to try a change.
 | `Push/` | `PushManager` (registration, categories), `AppDelegate` (APNs callbacks, notification actions) |
 | `Features/` | One folder per screen: Inbox, Agents, Chat (the conversation), Sessions, Usage, MCP, Containers (with `HostJobs`), Terminal, Settings (with sign-in and the QR scanner) |
 | `Brand/` | `Theme` (tokens, type, appearance), the generated `MarathonMark` and `LucideIcons`, `BrandViews` |
-| `UI/` | Shared components (`StatusBadge`, `EmptyState`, `Banner`, buttons, `Card`, `FlowLayout`, `Format`, `polling`) and `MarkdownText` |
+| `UI/` | Shared components (`StatusBadge`, `EmptyState`, `Banner`, buttons, `Card`, `FlowLayout`, `Format`, `polling`), `MarkdownText` with its parser `Markdown` (`MarkdownBlocks.swift`), and `MermaidBlock` |
 
 The full tree is in [Repository layout](repository-layout.md).
 

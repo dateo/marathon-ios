@@ -119,7 +119,7 @@ struct InboxRow: View {
                 Text(Format.relative(item.created)).dateoText(.caption).foregroundStyle(Theme.fgSubtle)
                     .accessibilityLabel(Format.absolute(item.created))
             }
-            Text(item.summary).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(3)
+            Text(MarkdownText.preview(item.summary)).dateoText(.table).foregroundStyle(Theme.fg).lineLimit(3)
             if let s = item.sessionName {
                 HStack(spacing: Dateo.space1) {
                     IconView(.messagesSquare, size: 16)

@@ -140,7 +140,7 @@ struct MermaidView: UIViewRepresentable {
         return """
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-        <style>html,body{margin:0;padding:0;background:transparent}#d{display:flex;justify-content:center}#d svg{max-width:100%;height:auto}</style>
+        <style>html,body{margin:0;padding:0;background:transparent}#d{overflow-x:auto;overflow-y:hidden}#d svg{display:block;margin:0 auto;height:auto}</style>
         </head><body><div id="d"></div><script>
         (async () => {
           const post = (m) => window.webkit.messageHandlers.mermaid.postMessage(m);
@@ -150,6 +150,13 @@ struct MermaidView: UIViewRepresentable {
             const { svg } = await mermaid.render("diagram", \(literal));
             const d = document.getElementById("d");
             d.innerHTML = svg;
+            // Shrunk to the screen, but not below 70 %, where labels stop being
+            // readable: a wider diagram scrolls sideways.
+            const el = d.querySelector("svg"), natural = el.viewBox.baseVal.width;
+            const fit = () => { if (natural) el.style.width = Math.max(Math.min(natural, d.clientWidth), natural * 0.7) + "px"; };
+            el.style.maxWidth = "none";
+            fit();
+            addEventListener("resize", fit);
             const size = () => post({ height: Math.ceil(d.getBoundingClientRect().height) });
             new ResizeObserver(size).observe(d);
             size();

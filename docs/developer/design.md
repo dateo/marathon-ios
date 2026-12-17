@@ -132,7 +132,8 @@ The footer shows the stack's address and the app version.
 `ChatView` is the design system's ConversationThread:
 
 - your messages as `brand` bubbles; the agent's answers as full-width documents (`MarkdownText`,
-  code blocks in Plex Mono on `bg-sunken` with Copy);
+  code blocks in Plex Mono on `bg-sunken` with Copy; tables fit their columns to the screen and
+  scroll sideways only when a column would get too narrow to read);
 - the steps an agent took as one collapsed trace line; open, each step with its state and, as
   details, the tool's input and output;
 - marker lines between hairlines ("Earlier messages are not shown");

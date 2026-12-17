@@ -1,5 +1,9 @@
 # Documentation update log
 
+## 2026-12-17
+
+* **Fix**: Markdown reads cleanly on the phone everywhere the app draws it (conversations, requests and their choices, the file viewer's preview). Tables share the screen's width and wrap long cells, and scroll sideways only when their columns would get too narrow; they keep their column alignment, and a `|` in inline code or written `\|` stays in its cell. Lists are real lists, nested, numbered or with check boxes, with wrapped lines under their text. Rules, quotes with lists or code in them, `<br>` and a file's front matter are drawn as such, and text wrapped by hand at about 80 characters flows again. Wide Mermaid diagrams keep readable labels and scroll sideways. The one-line previews (Inbox, the waiting strip in a conversation, Agents) show text without Markdown marks ([Design](developer/design.md#conversationthread)).
+
 ## 2026-12-08
 
 * **Update**: New session: the **Folder** search takes a path, and one that is in no folder of the list becomes the folder. **Also give access to** adds paths typed in its search (Done, or **Add**). Typed folders show as options of their own and can be unticked. This needs a broker that marks these lists (dateo/marathon#91); with an earlier one the form stays as it was.
